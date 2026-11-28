@@ -4,14 +4,16 @@ An automated, zero-modification electro-mechanical pan dumper and 12-station rot
 
 ## What's in This Repository
 
-| File | Description |
+Clone this repository and you can slice and print immediately — all 27 Bambu P1S-ready STL files, the FreeCAD assembly files, the parametric rebuild scripts, and the illustrated build guide are included:
+
+| File / Folder | Description |
 |---|---|
-| `build_chargemaster_link.py` | Parametric FreeCAD Python script that generates the accurate stock `RCBS_ChargeMaster_Link.FCStd` reference model. |
-| `build_autodump_v5.py` | Parametric FreeCAD Python script that generates the complete **Auto-Dump V5.2** assembly (`ChargeMaster_AutoDump_V5.FCStd`), including both quick-swap carousel wheels (`6.5 CM` & `.223 Rem`), drop-in `.223` sleeves, 3D wire routing, and slide-out electronics tray. |
+| `stl/` (`01_`–`27_`, 27 files) | Ready-to-print Bambu P1S STLs (`<= 250 mm`, flat on `Z = 0`), including both quick-swap wheels (`22_Carousel_Wheel_65Creedmoor.stl` & `23_Carousel_Wheel_223Rem.stl`), drop-in `.223` sleeves (`24_`), ESD-PETG funnel (`18_`), universal `Ø9.0 mm` plunger (`25_`), and both `MG90S` eccentric cams (`16_`, `26_`). |
+| `ChargeMaster_AutoDump_V5.FCStd` | Complete **Auto-Dump V5.2** FreeCAD 1.0 assembly (6.5 CM + .223 Rem, 3D wire routing, slide-out SKR+RPi tray). |
+| `RCBS_ChargeMaster_Link.FCStd` | Accurate stock RCBS ChargeMaster Link reference model. |
 | `ChargeMaster_AutoDump_V5_Build_Guide.pdf` | Complete **13-page illustrated Bambu P1S Build Manual (Rev 5.2)** covering the sourced BOM, zero-insert fastener map (`F1–F9`), 6-plate P1S print layout, physical wire routing, verified SKR wiring diagram, ready-to-flash Klipper `printer.cfg`, Python control snippet, and commissioning checklist. |
 | `V5_CoverLift_And_PanLift_Explainer.png` | Visual cutaway explainer of the rack-and-pinion VHB cover lifter (`Motor 2`) and the self-locking `MG90S` Scotch-yoke pan lift (`Motor 3`). |
-
-> **Note on regenerated files:** `.FCStd`, `.FCBak`, and `.stl` files are intentionally excluded via `.gitignore` because they can be regenerated cleanly in seconds from the Python scripts below.
+| `build_chargemaster_link.py` / `build_autodump_v5.py` / `export_v5_stls.py` | Parametric FreeCAD Python scripts to rebuild both `.FCStd` files and re-export all 27 bed-ready STLs. |
 
 ---
 
@@ -45,6 +47,9 @@ freecadcmd build_chargemaster_link.py
 
 # 2. Regenerate the complete Auto-Dump V5.2 assembly (ChargeMaster_AutoDump_V5.FCStd)
 freecadcmd build_autodump_v5.py
+
+# 3. Re-export all 27 bed-ready Bambu P1S STLs into stl/
+freecadcmd export_v5_stls.py
 ```
 
 ### Exporting the `.223 Remington` Wheel or Drop-In Sleeves

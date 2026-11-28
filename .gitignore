@@ -1,9 +1,6 @@
-# Easily re-generated FreeCAD & mesh outputs
-*.FCStd
-*.FCStd1
+# FreeCAD backup / lock files
 *.FCBak
-*.stl
-stl/
+*.FCStd1
 
 # Python cache
 __pycache__/
