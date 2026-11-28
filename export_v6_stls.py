@@ -84,7 +84,7 @@ def export_all_v6_stls(doc=None, out_dir=None):
         ("07_Electronics_Tray.stl",                      reorigin_flat(raw("Electronics_Tray"))),
         # 3. Compact Cover Lifter (148 mm column laid flat!)
         ("08_Cover_Lifter_Column.stl",                   reorigin_flat(raw("Cover_Lifter_Column"), V(0, 1, 0), 90.0)),
-        ("09_Cover_Lift_Pinion_16T.stl",                 reorigin_flat(raw("Cover_Lift_Pinion"))),
+        ("09_Cover_Lift_Pinion_16T.stl",                 reorigin_flat(raw("Cover_Lift_Pinion"), V(0, 1, 0), 90.0)),
         ("10_Cover_VHB_Carriage.stl",                    reorigin_flat(raw("Cover_VHB_Carriage"), V(0, 1, 0), 90.0)),
         # 4. Y-Reach & Moving Dump Carriage (Real 88 mm RCBS Pan Fork!)
         ("11_Y_NEMA17_Bracket.stl",                      reorigin_flat(raw("Y_NEMA17_Bracket"), V(1, 0, 0), 90.0)),

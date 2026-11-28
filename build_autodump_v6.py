@@ -76,9 +76,9 @@ V6_PARAMS = {
     "Plunger_OD":           9.0,    # Universal Ø9.0 mm plunger fits BOTH 6.5 CM (Ø12.6) & .223 (Ø10.2)!
     "Case_Lift_65CM":       9.0,    # Raises 6.5 CM (72.77 -> 81.77 mm) = 5.8 mm inside .25/6.5mm insert!
     "Case_Lift_223":       13.0,    # Raises .223  (68.70 -> 81.70 mm) = 5.7 mm inside .22 insert!
-    # Front-Left Operator Pod (STARELO B09BKW2QDR 12 mm Blue-LED Switch + 22 mm Red E-Stop)
-    "Start_Btn_X":        -14.0,
-    "Start_Btn_Y":       -168.0,
+    # Front-Left Compact Enable/Disable Pod (ONLY STARELO B09BKW2QDR 12 mm Blue-LED Switch; NO E-Stop!)
+    "Start_Btn_X":        -20.0,
+    "Start_Btn_Y":       -176.0,
     "Start_Btn_Hole_D":    12.2,    # Exact M12x0.75 panel cutout for STARELO B09BKW2QDR!
     "Start_Btn_Bezel_D":   13.8,
 }
@@ -315,10 +315,10 @@ def build_v6_assembly(save_path=None):
     sf_join  = Part.makeBox(240.0, 12.0, SKEL_H, V(-34.0, 28.0, 0.0))
     sf_ring  = Part.makeCylinder(71.0, SKEL_H, V(CAR_X, CAR_Y, 0.0))
     skel_f = sf_left.fuse(sf_right).fuse(sf_front).fuse(sf_mid1).fuse(sf_mid2).fuse(sf_join).fuse(sf_ring)
-    # Keyed 0.25 mm slip-fit cutouts for Carousel (+ rear elev lobe), Control Pod, Riser Front, Rail Piers, Tray!
+    # Keyed 0.25 mm slip-fit cutouts for Carousel (+ rear elev lobe), Compact Switch Pod, Riser Front, Rail Piers, Tray!
     skel_f = skel_f.cut(Part.makeCylinder(64.25, SKEL_H + 2.0, V(CAR_X, CAR_Y, -1.0)))
     skel_f = skel_f.cut(Part.makeBox(68.5, 36.5, SKEL_H + 2.0, V(CX - 20.25, DUMP_Y - 16.25, -1.0)))
-    skel_f = skel_f.cut(Part.makeBox(44.5, 54.5, SKEL_H + 2.0, V(-34.25, -192.25, -1.0)))
+    skel_f = skel_f.cut(Part.makeBox(28.5, 32.5, SKEL_H + 2.0, V(-34.25, -192.25, -1.0)))    # Compact 28x32 Switch Pod!
     skel_f = skel_f.cut(Part.makeBox(135.5, 50.0, SKEL_H + 2.0, V(-4.25, -4.25, -1.0)))      # Riser Front walls + open tray
     skel_f = skel_f.cut(Part.makeBox(8.5, 50.0, SKEL_H + 2.0, V(130.25, -0.25, -1.0)))       # Tie web
     skel_f = skel_f.cut(Part.makeBox(56.5, 22.5, SKEL_H + 2.0, V(137.75, -134.25, -1.0)))    # Front Rail Pier
@@ -735,23 +735,22 @@ def build_v6_assembly(save_path=None):
              plunger_head.fuse(plunger_yoke).removeSplitter(), COL_PRINT_ORG)
 
     # -------------------------------------------------------------------------
-    # 07. OPERATOR CONTROL POD — UPDATED FOR STARELO B09BKW2QDR (12 mm BLUE-LED)
-    #     Sits directly on desk (Z = 0..32 mm) with 26 mm depth for 25 mm switch body!
+    # 07. COMPACT SINGLE-SWITCH ENABLE/DISABLE POD — STARELO B09BKW2QDR (12 mm BLUE-LED)
+    #     No E-Stop! Slim 28x32x32 mm housing clears Ø138 mm Carousel_Wheel by +6.7 mm!
     # -------------------------------------------------------------------------
     grp_btn = doc.addObject("App::Part", "Start_Button_Pod")
-    grp_btn.Label = "07 Operator Pod (STARELO B09BKW2QDR 12 mm + 22 mm E-Stop)"
+    grp_btn.Label = "07 Compact Enable/Disable Switch Pod (STARELO B09BKW2QDR 12 mm)"
     root.addObject(grp_btn)
 
-    pod_outer = Part.makeBox(44.0, 54.0, 32.0, V(-34.0, -192.0, 0.0))
-    pod_cav   = Part.makeBox(36.0, 46.0, 28.0, V(-30.0, -188.0, -1.0))
+    pod_outer = Part.makeBox(28.0, 32.0, 32.0, V(-34.0, -192.0, 0.0))
+    pod_cav   = Part.makeBox(20.0, 24.0, 28.0, V(-30.0, -188.0, -1.0))
     pod = pod_outer.cut(pod_cav)
-    # Rear wire exit notch facing desk skeleton
-    pod = pod.cut(Part.makeBox(14.0, 12.0, 10.0, V(-18.0, -144.0, 0.0)))
-    # Exact Ø12.2 mm (M12x0.75) mounting hole for STARELO B09BKW2QDR + Ø22.2 mm hole for Red NC E-Stop!
+    # Rear wire exit notch facing desk skeleton left rib
+    pod = pod.cut(Part.makeBox(10.0, 10.0, 10.0, V(-25.0, -166.0, 0.0)))
+    # Exact Ø12.2 mm (M12x0.75) mounting hole for STARELO B09BKW2QDR Enable/Disable switch!
     btn_x, btn_y = P["Start_Btn_X"], P["Start_Btn_Y"]
     pod = pod.cut(Part.makeCylinder(P["Start_Btn_Hole_D"] / 2.0, 12.0, V(btn_x, btn_y, 24.0)))
-    pod = pod.cut(Part.makeCylinder(11.1, 12.0, V(-14.0, -150.0, 24.0)))
-    add_part(grp_btn, "Control_Pod_Body", "Operator Control Pod (Ø12.2 mm B09BKW2QDR + Ø22.2 E-Stop)", pod.removeSplitter(), COL_DECK_DARK)
+    add_part(grp_btn, "Control_Pod_Body", "Compact Enable/Disable Pod (28x32x32, Ø12.2 mm B09BKW2QDR)", pod.removeSplitter(), COL_DECK_DARK)
 
     # STARELO B09BKW2QDR 12 mm Stainless Push Button (Ø13.8 bezel, Ø9.1 Blue LED ring, 25 mm body)
     b_bezel = Part.makeCylinder(P["Start_Btn_Bezel_D"] / 2.0, 1.6, V(btn_x, btn_y, 32.0))
@@ -759,12 +758,7 @@ def build_v6_assembly(save_path=None):
     add_part(grp_btn, "Start_Button_Shell", "STARELO B09BKW2QDR 12mm Stainless Shell (M12x0.75)",
              b_bezel.fuse(b_body).removeSplitter(), COL_ALU_SILVER)
     b_led = Part.makeCylinder(4.6, 2.2, V(btn_x, btn_y, 32.2))
-    add_part(grp_btn, "Start_Push_Button", "STARELO B09BKW2QDR Blue-LED Push Actuator", b_led, COL_BTN_BLUE)
-
-    # 22 mm Red Latching NC E-Stop Mushroom Button
-    estop_stem = Part.makeCylinder(5.0, 8.0, V(-14.0, -150.0, 32.0))
-    estop_cap  = Part.makeCylinder(11.0, 6.0, V(-14.0, -150.0, 38.0))
-    add_part(grp_btn, "EStop_Button", "22 mm Red Latching NC E-Stop Button", estop_stem.fuse(estop_cap), COL_ESTOP_RED)
+    add_part(grp_btn, "Start_Push_Button", "STARELO B09BKW2QDR Enable/Disable Blue-LED Actuator", b_led, COL_BTN_BLUE)
 
     # -------------------------------------------------------------------------
     # 08. DESK-LEVEL SLIDE-OUT ELECTRONICS TRAY (SKR Mini E3 V3.0 + RPi + Waveshare HAT)
@@ -864,10 +858,10 @@ def build_v6_assembly(save_path=None):
              Part.makeCompound([w_m5, w_m6]), COL_WIRE_STEP)
 
     w_pod = make_wire_pipe([
-        V(-14.0, -150.0, 12.0), V(-14.0, -140.0, 8.0), V(-14.0, -2.0, 8.0),
+        V(-20.0, -162.0, 8.0), V(-20.0, -140.0, 8.0), V(-20.0, -2.0, 8.0),
         V(24.0, -2.0, 12.0), V(24.0, 32.0, 20.0), V(32.0, 34.0, 22.0),
-    ], radius=2.0)
-    add_part(grp_wire, "Harness_Pod_Bus", "Route 5: Control Pod (12mm B09BKW2QDR + E-Stop) -> Cradle", w_pod, COL_WIRE_PWR)
+    ], radius=1.9)
+    add_part(grp_wire, "Harness_Pod_Bus", "Route 5: Enable/Disable Switch (12mm B09BKW2QDR) -> Pi GPIO & 12V LED", w_pod, COL_WIRE_SENS)
 
     w_usb = make_wire_pipe([
         V(74.0, 162.0, 22.0), V(74.0, 142.0, 22.0), V(68.0, 124.0, 18.0),
