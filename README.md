@@ -1,5 +1,7 @@
 # RCBS ChargeMaster Link — Auto-Dump V5.2 (Dual-Caliber 6.5mm Creedmoor + .223 Rem)
 
+![Auto-Dump V5.2 12-Stage Cycle Animation](ChargeMaster_AutoDump_V5_Animation.gif)
+
 An automated, zero-modification electro-mechanical pan dumper and 12-station rotary brass carousel for the **RCBS ChargeMaster Link**, engineered to print on a **Bambu P1S (`256 × 256 × 256 mm`)** with **zero heat-set inserts** and **zero funnel/plunger readjustment** between **6.5mm Creedmoor** and **.223 Remington**.
 
 ## What's in This Repository
@@ -13,7 +15,8 @@ Clone this repository and you can slice and print immediately — all 27 Bambu P
 | `RCBS_ChargeMaster_Link.FCStd` | Accurate stock RCBS ChargeMaster Link reference model. |
 | `ChargeMaster_AutoDump_V5_Build_Guide.pdf` | Complete **13-page illustrated Bambu P1S Build Manual (Rev 5.2)** covering the sourced BOM, zero-insert fastener map (`F1–F9`), 6-plate P1S print layout, physical wire routing, verified SKR wiring diagram, ready-to-flash Klipper `printer.cfg`, Python control snippet, and commissioning checklist. |
 | `V5_CoverLift_And_PanLift_Explainer.png` | Visual cutaway explainer of the rack-and-pinion VHB cover lifter (`Motor 2`) and the self-locking `MG90S` Scotch-yoke pan lift (`Motor 3`). |
-| `build_chargemaster_link.py` / `build_autodump_v5.py` / `export_v5_stls.py` | Parametric FreeCAD Python scripts to rebuild both `.FCStd` files and re-export all 27 bed-ready STLs. |
+| `ChargeMaster_AutoDump_V5_Animation.mp4` / `.gif` | Full 12-stage animated cycle of Auto-Dump V5.2 with live 6-axis telemetry HUD (`animate_autodump_v5.py`). |
+| `build_chargemaster_link.py` / `build_autodump_v5.py` / `export_v5_stls.py` / `animate_autodump_v5.py` | Parametric FreeCAD Python scripts to rebuild both `.FCStd` files, re-export all 27 bed-ready STLs, and play/render the animation. |
 
 ---
 

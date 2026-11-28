@@ -7,9 +7,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Generated renders & animations
-*.mp4
-*.gif
+# Generated intermediate renders
 render_*.png
 
 # Legacy V0.9 - V4 design iterations (excluded; only latest V5.2 is tracked)
