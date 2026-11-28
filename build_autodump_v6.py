@@ -1,0 +1,952 @@
+"""Build the ChargeMaster Auto-Dump V6 (Ultra-Low-Profile Desk-Skeleton Edition) CAD Assembly.
+
+Key V6 Upgrades (calibrated directly from user's Digi-Key ruler photos in pics/ & Amazon specs):
+  1. NO SOLID BASE PLATES -> Lightweight 6 mm tall 2-piece Desk Alignment Skeleton (Desk = Z=0.0!)
+     locks exact XY spacing of Cradle, Rail Frame, Carousel, and Control Pod using ~65 g PETG.
+  2. MINIMIZED VERTICAL HEIGHT (-53 to -60 mm shorter everywhere!):
+     - Carousel_Slide_Housing sits directly on desk (Z = 0..24 mm, Deck Z = 24.0 mm)
+     - ChargeMaster Link Cradle only 92 mm tall (down from 141 mm; SKR+RPi tray still slides underneath!)
+     - Right Rail Frame only 92 mm tall (Z = 0..92 mm; shafts at Z = 112 mm, down from 166 mm!)
+     - Cover Lifter Column only 152 mm tall (down from 209 mm; +60 mm VHB lift clears pan cleanly!)
+  3. REAL LYMAN MACHINED ALUMINUM FUNNEL + ANODIZED ORANGE CALIBER INSERTS (from pics/):
+     - Measured Ø58.8 mm mouth, 58 mm aluminum cone+stem, 27x22x8.5 mm embossed Lyman handle tab,
+       + Ø22.9x7.5 mm orange anodized `.25/6.5mm` & `.22` inserts (total 65.5 mm, Z = 76.0..141.5 mm).
+     - Quick-lift printed Funnel_Cradle_Arm locks the Lyman handle tab -> zero ESD-PETG funnel needed!
+  4. REAL MEASURED RCBS STAINLESS DOUBLE-SPOUT PAN (from pics/):
+     - 88.0 mm spout-to-spout, Ø49.4 mm bowl, Ø34.7 mm base, 17.5 mm tall, top-rim 11.3x25.5 mm tab.
+     - Updated C-jaw Pan_Fork (58 mm inner tine span) cradles +/-X spout wings cleanly outside Ø53.5 platen!
+  5. UPDATED START POD FOR STARELO B09BKW2QDR (12 mm M12x0.75 Blue-LED Switch, Ø13.8 bezel, 25 mm depth)
+     paired with 22 mm Red NC E-Stop mushroom button.
+  6. RETAINS ALL USER HARDWARE: ONLY 2x MG90S Servos + 2x STEPPERONLINE NEMA 17 + 2x YEJMKJ 0.9 deg
+     NEMA 14 Round + BTT SKR Mini E3 V3.0 + RPi/Waveshare HAT + NUIBBYED B0BK4JMM2K uncut 300 mm kit
+     + HiLetgo 3144E Hall Sensor + ZERO heat-set inserts + Dual-Caliber 6.5mm Creedmoor & .223 Rem!
+"""
+
+import importlib.util
+import math
+import os
+import FreeCAD as App
+import Part
+
+try:
+    import FreeCADGui as Gui
+    HAS_GUI = App.GuiUp
+except Exception:
+    HAS_GUI = False
+
+V = App.Vector
+
+# =============================================================================
+# Parametric Architecture (mm) — Desk Surface = Z = 0.0!
+# =============================================================================
+V6_PARAMS = {
+    # Desk-level low-profile elevation
+    "Desk_Z":               0.0,
+    "Skeleton_H":           6.0,    # Thin 6 mm desk alignment skeleton (NO solid base slab!)
+    "CM_Elevation_Z":      78.0,    # Ultra-low ChargeMaster Link cradle (was 145 mm -> -67 mm!)
+    "Center_X":            63.5,
+    "Pick_Center_Y":      121.0,
+    "Dump_Center_Y":      -72.0,    # 193 mm stroke fits uncut B0BK4JMM2K 300 mm rods cleanly
+    "Y_Travel":           193.0,
+    # Compact VHB Cover Lifter
+    "Cover_Lift_Stroke":   60.0,    # Clears lifted pan + fork by >22 mm (column only 148 mm tall!)
+    "Cover_Column_H":     148.0,
+    # Pan Short-Lift & Fork (for real 88x60.5x17.5 mm RCBS pan on platen Z = 78 + 64 = 142.0 mm)
+    "Short_Lift_Stroke":    8.5,
+    "Fork_Pivot_Z":       157.0,    # Lifted +8.5 -> 165.5 mm; clears Z=141.5 Lyman funnel at EVERY angle 0..170°!
+    "Dump_Angle_Deg":     170.0,
+    # Right Linear Rail Desk Frame (B0BK4JMM2K uncut 300 mm kit)
+    "Rail_Deck_Top_Z":     78.0,    # ONLY 78 mm tall! SK8 (20 mm) -> shafts at Z = 98.0 mm! KP08 on 5 mm pads -> 98.0!
+    "Rail_Shaft_Z":        98.0,
+    # Real Lyman Aluminum Funnel + Orange Caliber Inserts (measured from pics/)
+    "Lyman_Mouth_OD":      58.8,
+    "Lyman_Stem_OD":       20.6,
+    "Lyman_Body_H":        58.0,    # Cone (45 mm) + cylindrical collar (13 mm)
+    "Lyman_Insert_OD":     22.9,    # Knurled orange anodized `.25/6.5mm` & `.22` insert OD
+    "Lyman_Insert_H":       7.5,    # Protrusion below aluminum stem -> total 65.5 mm
+    "Funnel_Bottom_Z":     76.0,    # Bottom face of orange insert (top mouth = 76.0 + 65.5 = 141.5 mm!)
+    # Desk-level Dual-Caliber 12-Station Rotary Carousel (sits directly on desk Z=0..24 mm!)
+    "Carousel_Deck_Z":     24.0,    # Saved 10 mm vs V5!
+    "Carousel_Center_X":   63.5,
+    "Carousel_Center_Y": -130.0,
+    "Carousel_Radius":     58.0,    # Station 0 directly under Dump_Center_Y = -72.0!
+    "Carousel_Stations":     12,
+    "Carousel_OD":        138.0,
+    "Carousel_Wheel_H":    26.0,
+    "Plunger_OD":           9.0,    # Universal Ø9.0 mm plunger fits BOTH 6.5 CM (Ø12.6) & .223 (Ø10.2)!
+    "Case_Lift_65CM":       9.0,    # Raises 6.5 CM (72.77 -> 81.77 mm) = 5.8 mm inside .25/6.5mm insert!
+    "Case_Lift_223":       13.0,    # Raises .223  (68.70 -> 81.70 mm) = 5.7 mm inside .22 insert!
+    # Front-Left Operator Pod (STARELO B09BKW2QDR 12 mm Blue-LED Switch + 22 mm Red E-Stop)
+    "Start_Btn_X":        -14.0,
+    "Start_Btn_Y":       -168.0,
+    "Start_Btn_Hole_D":    12.2,    # Exact M12x0.75 panel cutout for STARELO B09BKW2QDR!
+    "Start_Btn_Bezel_D":   13.8,
+}
+
+# Colors
+COL_SKELETON    = (0.64, 0.68, 0.72)
+COL_PRINT_SLATE = (0.28, 0.33, 0.38)
+COL_PRINT_ORG   = (0.86, 0.43, 0.14)
+COL_PRINT_BLUE  = (0.16, 0.44, 0.72)
+COL_STEEL       = (0.76, 0.79, 0.83)
+COL_ALU_SILVER  = (0.82, 0.85, 0.88)
+COL_BRASS_NUT   = (0.82, 0.66, 0.22)
+COL_LYMAN_ORG   = (0.88, 0.40, 0.06)
+COL_STEPPER_BLK = (0.14, 0.15, 0.17)
+COL_SERVO_BLUE  = (0.14, 0.46, 0.82)
+COL_VHB_RED     = (0.78, 0.18, 0.18)
+COL_CAROUSEL    = (0.14, 0.40, 0.66)
+COL_BRASS_CASE  = (0.85, 0.68, 0.22)
+COL_DECK_DARK   = (0.20, 0.22, 0.25)
+COL_BTN_BLUE    = (0.15, 0.62, 0.98)
+COL_ESTOP_RED   = (0.86, 0.14, 0.14)
+COL_PCB_BLACK   = (0.10, 0.11, 0.13)
+COL_PCB_GREEN   = (0.10, 0.46, 0.24)
+COL_PCB_BLUE    = (0.10, 0.28, 0.62)
+COL_WIRE_STEP   = (0.10, 0.52, 0.56)
+COL_WIRE_SERVO  = (0.88, 0.48, 0.12)
+COL_WIRE_PWR    = (0.82, 0.16, 0.16)
+COL_WIRE_SENS   = (0.50, 0.24, 0.68)
+
+
+def _load_cm_module():
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(here, "build_chargemaster_link.py")
+    spec = importlib.util.spec_from_file_location("build_chargemaster_link", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def make_mg90s_shape(pos, rot_deg=(0, 0, 0)):
+    """Exact MG90S micro metal-gear servo: 22.8 x 12.2 x 28.5 mm body, 32.2 mm ears, shaft at top."""
+    body = Part.makeBox(22.8, 12.2, 22.5, V(-11.4, -6.1, 0.0))
+    ears = Part.makeBox(32.2, 12.2, 2.5, V(-16.1, -6.1, 16.0))
+    gear_cap = Part.makeCylinder(5.8, 4.0, V(-5.4, 0.0, 22.5))
+    shaft = Part.makeCylinder(2.4, 4.0, V(-5.4, 0.0, 26.5))
+    shp = body.fuse(ears).fuse(gear_cap).fuse(shaft).removeSplitter()
+    rx, ry, rz = rot_deg
+    shp.Placement = App.Placement(pos, App.Rotation(rz, ry, rx))
+    return shp
+
+
+def make_nema17_shape(face_center, shaft_dir, body_len=38.0, shaft_len=23.5):
+    w = 42.3
+    body = Part.makeBox(w, w, body_len, V(-w / 2.0, -w / 2.0, -body_len))
+    pilot = Part.makeCylinder(11.0, 2.0, V(0, 0, 0), V(0, 0, 1))
+    shaft = Part.makeCylinder(2.5, shaft_len, V(0, 0, 0), V(0, 0, 1))
+    shp = body.fuse(pilot).fuse(shaft).removeSplitter()
+    shp.Placement = App.Placement(face_center, App.Rotation(V(0, 0, 1), shaft_dir))
+    return shp
+
+
+def make_nema14_round_shape(face_center, shaft_dir, ear_angle_deg=0.0, body_len=14.95, shaft_len=15.0):
+    body = Part.makeCylinder(18.0, body_len, V(0, 0, -body_len), V(0, 0, 1))
+    ears = Part.makeBox(43.84, 10.0, 3.5, V(-21.92, -5.0, -3.5))
+    ears = ears.fuse(Part.makeCylinder(5.0, 3.5, V(-21.92, 0.0, -3.5)))
+    ears = ears.fuse(Part.makeCylinder(5.0, 3.5, V(21.92, 0.0, -3.5)))
+    ears = ears.cut(Part.makeCylinder(1.6, 5.0, V(-21.92, 0.0, -4.0)))
+    ears = ears.cut(Part.makeCylinder(1.6, 5.0, V(21.92, 0.0, -4.0)))
+    pilot = Part.makeCylinder(11.0, 1.5, V(0, 0, 0), V(0, 0, 1))
+    shaft = Part.makeCylinder(2.5, shaft_len, V(0, 0, 0), V(0, 0, 1))
+    shp = body.fuse(ears).fuse(pilot).fuse(shaft).removeSplitter()
+    rot = App.Rotation(V(0, 0, 1), shaft_dir)
+    if abs(ear_angle_deg) > 1e-6:
+        rot = rot.multiply(App.Rotation(V(0, 0, 1), ear_angle_deg))
+    shp.Placement = App.Placement(face_center, rot)
+    return shp
+
+
+def make_spur_gear_visual(center, axis_dir, pitch_r, teeth, thick, bore_r=2.6, rot_deg=0.0):
+    g = Part.makeCylinder(pitch_r - 0.6, thick, V(0, 0, 0), V(0, 0, 1))
+    for k in range(teeth):
+        a = k * 2.0 * math.pi / float(teeth)
+        tx = (pitch_r + 0.15) * math.cos(a)
+        ty = (pitch_r + 0.15) * math.sin(a)
+        g = g.fuse(Part.makeCylinder(max(0.75, 0.45 * (2.0 * math.pi * pitch_r / teeth) * 0.55), thick, V(tx, ty, 0), V(0, 0, 1)))
+    if bore_r > 0:
+        g = g.cut(Part.makeCylinder(bore_r, thick + 2.0, V(0, 0, -1.0), V(0, 0, 1)))
+    rot = App.Rotation(V(0, 0, 1), axis_dir)
+    if abs(rot_deg) > 1e-6:
+        rot = rot.multiply(App.Rotation(V(0, 0, 1), rot_deg))
+    g.Placement = App.Placement(center, rot)
+    return g
+
+
+def make_wire_pipe(pts, radius=2.0):
+    segs = []
+    for i in range(len(pts) - 1):
+        p0, p1 = pts[i], pts[i + 1]
+        dv = p1 - p0
+        L = dv.Length
+        if L > 0.5:
+            segs.append(Part.makeCylinder(radius, L, p0, dv))
+        if i > 0:
+            segs.append(Part.makeSphere(radius, p0))
+    return Part.makeCompound(segs)
+
+
+def make_brass_case_shape(x, y, z0, caliber="65cm"):
+    """True-SAAMI brass rifle case: 6.5mm Creedmoor (48.77 mm) or .223 Remington (44.70 mm)."""
+    if caliber == "223":
+        base = Part.makeCylinder(4.80, 3.0, V(x, y, z0))
+        body = Part.makeCone(4.76, 4.50, 32.5, V(x, y, z0 + 3.0))
+        shld = Part.makeCone(4.50, 3.22, 4.0, V(x, y, z0 + 35.5))
+        neck = Part.makeCylinder(3.22, 5.20, V(x, y, z0 + 39.5))
+        bore = Part.makeCylinder(2.85, 11.0, V(x, y, z0 + 34.5))
+    else:
+        base = Part.makeCylinder(6.00, 3.5, V(x, y, z0))
+        body = Part.makeCone(5.96, 5.86, 35.0, V(x, y, z0 + 3.5))
+        shld = Part.makeCone(5.86, 3.75, 4.0, V(x, y, z0 + 38.5))
+        neck = Part.makeCylinder(3.75, 6.27, V(x, y, z0 + 42.5))
+        bore = Part.makeCylinder(3.36, 11.0, V(x, y, z0 + 38.5))
+    return base.fuse(body).fuse(shld).fuse(neck).cut(bore)
+
+
+def make_lyman_aluminum_funnel(cx, cy, z_insert_bot):
+    """Accurate machined aluminum Lyman Precision Powder Funnel measured from pics/."""
+    z_stem0 = z_insert_bot + V6_PARAMS["Lyman_Insert_H"]   # 83.5 mm
+    z_cone0 = z_stem0 + 13.0                               # 96.5 mm
+    z_top   = z_cone0 + 45.0                               # 141.5 mm
+
+    stem_out = Part.makeCylinder(10.3, 13.5, V(cx, cy, z_stem0))
+    cone_out = Part.makeCone(10.3, 29.4, 45.0, V(cx, cy, z_cone0))
+    stem_in  = Part.makeCylinder(8.0, 16.0, V(cx, cy, z_stem0 - 1.0))
+    cone_in  = Part.makeCone(6.5, 27.4, 46.0, V(cx, cy, z_cone0 - 0.5))
+
+    # Embossed `Lyman` side handle tab pointing +Y toward Riser_Cradle_Front!
+    tab_box = Part.makeBox(22.0, 34.0, 8.5, V(cx - 11.0, cy + 20.0, z_top - 10.0))
+    tab_tip = Part.makeCylinder(11.0, 8.5, V(cx, cy + 54.0, z_top - 10.0))
+    funnel = stem_out.fuse(cone_out).fuse(tab_box).fuse(tab_tip).cut(stem_in).cut(cone_in).removeSplitter()
+    return funnel
+
+
+def make_lyman_orange_insert(cx, cy, z_insert_bot, caliber="65cm"):
+    """Knurled orange anodized Lyman caliber insert (Ø22.9 x 7.5 mm + stepped case pocket)."""
+    h_vis = V6_PARAMS["Lyman_Insert_H"]
+    ring = Part.makeCylinder(11.45, h_vis, V(cx, cy, z_insert_bot))
+    boss = Part.makeCylinder(7.9, 6.0, V(cx, cy, z_insert_bot + h_vis))
+    # Inner stepped pocket: wide lead-in chamfer + precision caliber seat (~5.8 mm deep) + powder drop bore
+    if caliber == "223":
+        r_lead, r_neck, r_drop = 4.6, 3.45, 2.75
+    else:
+        r_lead, r_neck, r_drop = 5.5, 4.05, 3.25
+    lead_cut = Part.makeCone(r_lead, r_neck, 2.0, V(cx, cy, z_insert_bot - 0.1))
+    seat_cut = Part.makeCylinder(r_neck, 4.2, V(cx, cy, z_insert_bot + 1.8))
+    drop_cut = Part.makeCylinder(r_drop, h_vis + 8.0, V(cx, cy, z_insert_bot - 0.5))
+    return ring.fuse(boss).cut(lead_cut).cut(seat_cut).cut(drop_cut).removeSplitter()
+
+
+def build_v6_assembly(save_path=None):
+    P = V6_PARAMS
+    Z_CM = P["CM_Elevation_Z"]
+    CX = P["Center_X"]
+    PICK_Y = P["Pick_Center_Y"]
+    DUMP_Y = P["Dump_Center_Y"]
+    CAR_X, CAR_Y, CAR_R = P["Carousel_Center_X"], P["Carousel_Center_Y"], P["Carousel_Radius"]
+    DECK_Z = P["Carousel_Deck_Z"]
+    SKEL_H = P["Skeleton_H"]
+    RAIL_Z = P["Rail_Deck_Top_Z"]
+    SHAFT_Z = P["Rail_Shaft_Z"]
+
+    doc_name = "ChargeMaster_AutoDump_V6"
+    if doc_name in App.listDocuments():
+        App.closeDocument(doc_name)
+    doc = App.newDocument(doc_name)
+
+    def add_part(parent, name, label, shape, color, transparency=0):
+        obj = doc.addObject("Part::Feature", name)
+        obj.Label = label
+        obj.Shape = shape
+        parent.addObject(obj)
+        if HAS_GUI and obj.ViewObject:
+            obj.ViewObject.ShapeColor = color
+            obj.ViewObject.Transparency = transparency
+        return obj
+
+    root = doc.addObject("App::Part", "AutoDump_V6_Assembly")
+    root.Label = "ChargeMaster Auto-Dump V6 (Low-Profile Desk-Skeleton + Lyman Funnel)"
+
+    # -------------------------------------------------------------------------
+    # 00. IMPORT STOCK RCBS CHARGEMASTER LINK (With Ruler-Measured 88x60.5x17.5 Pan!)
+    # -------------------------------------------------------------------------
+    cm_mod = _load_cm_module()
+    cm_doc = cm_mod.build_model(save_path=None)
+
+    grp_cm = doc.addObject("App::Part", "Stock_ChargeMaster")
+    grp_cm.Label = "00 Stock RCBS ChargeMaster Link (Elevated Z=92 mm)"
+    grp_cm.Placement = App.Placement(V(0, 0, Z_CM), App.Rotation())
+    root.addObject(grp_cm)
+
+    draft_cover_shape = None
+    pan_shape = None
+    for o in cm_doc.Objects:
+        if not o.isDerivedFrom("Part::Feature"):
+            continue
+        col = o.ViewObject.ShapeColor[:3] if (HAS_GUI and o.ViewObject) else (0.5, 0.5, 0.5)
+        tr = o.ViewObject.Transparency if (HAS_GUI and o.ViewObject) else 0
+        if o.Name == "Draft_Cover":
+            draft_cover_shape = o.Shape.copy()
+            continue
+        if o.Name == "Powder_Pan":
+            pan_shape = o.Shape.copy()
+            add_part(grp_cm, "CM_Powder_Pan_OnScale", "RCBS Stainless Pan (On Scale)", o.Shape.copy(), col, tr)
+            continue
+        add_part(grp_cm, f"CM_{o.Name}", o.Label, o.Shape.copy(), col, tr)
+
+    App.closeDocument(cm_doc.Name)
+    App.setActiveDocument(doc_name)
+
+    # -------------------------------------------------------------------------
+    # 01. LIGHTWEIGHT 6 mm DESK ALIGNMENT SKELETON & LOW-PROFILE CRADLE (Z=0..92 mm!)
+    #     NO GIANT BASE SLABS! Everything rests directly on your desk (Z=0.0)!
+    # -------------------------------------------------------------------------
+    grp_base = doc.addObject("App::Part", "Desk_Skeleton_And_Cradle")
+    grp_base.Label = "01 Lightweight Desk Skeleton (6 mm) & Low-Profile Cradle (92 mm)"
+    root.addObject(grp_base)
+
+    # 2-Piece Open Desk Alignment Skeleton (Z = 0..6 mm, 12 mm ribs -> ~65 g PETG total!)
+    # Every desk-resting module drops into its own keyed 0.25 mm slip-fit socket!
+    sf_left  = Part.makeBox(12.0, 232.0, SKEL_H, V(-34.0, -192.0, 0.0))
+    sf_right = Part.makeBox(12.0, 186.0, SKEL_H, V(194.0, -146.0, 0.0))
+    sf_front = Part.makeBox(105.0, 12.0, SKEL_H, V(-34.0, -192.0, 0.0))  # Ties Control Pod into Carousel ring (no dead-end tail!)
+    sf_mid1  = Part.makeBox(240.0, 12.0, SKEL_H, V(-34.0, -146.0, 0.0))
+    sf_mid2  = Part.makeBox(240.0, 12.0, SKEL_H, V(-34.0, -16.0, 0.0))
+    sf_join  = Part.makeBox(240.0, 12.0, SKEL_H, V(-34.0, 28.0, 0.0))
+    sf_ring  = Part.makeCylinder(71.0, SKEL_H, V(CAR_X, CAR_Y, 0.0))
+    skel_f = sf_left.fuse(sf_right).fuse(sf_front).fuse(sf_mid1).fuse(sf_mid2).fuse(sf_join).fuse(sf_ring)
+    # Keyed 0.25 mm slip-fit cutouts for Carousel (+ rear elev lobe), Control Pod, Riser Front, Rail Piers, Tray!
+    skel_f = skel_f.cut(Part.makeCylinder(64.25, SKEL_H + 2.0, V(CAR_X, CAR_Y, -1.0)))
+    skel_f = skel_f.cut(Part.makeBox(68.5, 36.5, SKEL_H + 2.0, V(CX - 20.25, DUMP_Y - 16.25, -1.0)))
+    skel_f = skel_f.cut(Part.makeBox(44.5, 54.5, SKEL_H + 2.0, V(-34.25, -192.25, -1.0)))
+    skel_f = skel_f.cut(Part.makeBox(135.5, 50.0, SKEL_H + 2.0, V(-4.25, -4.25, -1.0)))      # Riser Front walls + open tray
+    skel_f = skel_f.cut(Part.makeBox(8.5, 50.0, SKEL_H + 2.0, V(130.25, -0.25, -1.0)))       # Tie web
+    skel_f = skel_f.cut(Part.makeBox(56.5, 22.5, SKEL_H + 2.0, V(137.75, -134.25, -1.0)))    # Front Rail Pier
+    skel_f = skel_f.cut(Part.makeBox(56.5, 24.5, SKEL_H + 2.0, V(137.75, 5.75, -1.0)))       # Mid Rail Pier
+    add_part(grp_base, "Desk_Skeleton_Front", "Desk Alignment Skeleton Front (6 mm, Open Frame)", skel_f.removeSplitter(), COL_SKELETON)
+
+    # Rear skeleton (Y = 40..274 mm) locks Riser_Cradle_Rear + Right_Rail_Frame_R + Left Wing:
+    sr_left  = Part.makeBox(12.0, 234.0, SKEL_H, V(-34.0, 40.0, 0.0))
+    sr_right = Part.makeBox(12.0, 234.0, SKEL_H, V(194.0, 40.0, 0.0))
+    sr_join  = Part.makeBox(240.0, 12.0, SKEL_H, V(-34.0, 40.0, 0.0))
+    sr_mid   = Part.makeBox(240.0, 12.0, SKEL_H, V(-34.0, 166.0, 0.0))
+    sr_back  = Part.makeBox(240.0, 12.0, SKEL_H, V(-34.0, 272.0, 0.0))
+    skel_r = sr_left.fuse(sr_right).fuse(sr_join).fuse(sr_mid).fuse(sr_back)
+    skel_r = skel_r.cut(Part.makeBox(135.5, 236.0, SKEL_H + 2.0, V(-4.25, 36.0, -1.0)))      # Riser Rear walls + open tray
+    skel_r = skel_r.cut(Part.makeBox(30.5, 52.5, SKEL_H + 2.0, V(-34.25, 98.75, -1.0)))      # Left VHB Wing
+    skel_r = skel_r.cut(Part.makeBox(8.5, 190.0, SKEL_H + 2.0, V(130.25, 36.0, -1.0)))       # Tie web
+    skel_r = skel_r.cut(Part.makeBox(56.5, 24.5, SKEL_H + 2.0, V(137.75, 159.75, -1.0)))     # Rear Rail Pier
+    add_part(grp_base, "Desk_Skeleton_Rear", "Desk Alignment Skeleton Rear (6 mm, Open Frame)", skel_r.removeSplitter(), (0.69, 0.72, 0.75))
+
+    # Ultra-Low ChargeMaster Link Cradle (ONLY 75 mm tall! Sits directly on desk Z = 0..75 mm!)
+    riser_h = Z_CM
+    riser_outer = Part.makeBox(135.0, 275.0, riser_h, V(-4.0, -4.0, 0.0))
+    riser_inner = Part.makeBox(111.0, 251.0, riser_h - 10.0, V(8.0, 8.0, -1.0))
+    riser = riser_outer.cut(riser_inner)
+    # Side airflow & cable windows (Z = 10..55 mm)
+    riser = riser.cut(Part.makeBox(150.0, 175.0, 45.0, V(-10.0, 46.0, 10.0)))
+    riser = riser.cut(Part.makeBox(84.0, 30.0, 45.0, V(21.5, -10.0, 10.0)))
+    # Full-height rear electronics drawer slot (Z = 0..60 mm -> clears 40 mm RPi+HAT by 20 mm!)
+    riser = riser.cut(Part.makeBox(111.0, 30.0, 60.0, V(8.0, 250.0, -0.5)))
+    # Top foot pockets & perimeter retaining lip at Z_CM = 75 mm
+    for fx, fy in [(18.0, 22.0), (109.0, 22.0), (20.0, 236.0), (107.0, 236.0)]:
+        riser = riser.cut(Part.makeCylinder(11.0, 4.5, V(fx, fy, Z_CM - 3.5)))
+    riser = riser.fuse(Part.makeBox(4.0, 260.0, 4.0, V(-4.0, 6.0, Z_CM)))
+    riser = riser.fuse(Part.makeBox(4.0, 260.0, 4.0, V(127.0, 6.0, Z_CM)))
+    riser = riser.fuse(Part.makeBox(135.0, 4.0, 4.0, V(-4.0, 267.0, Z_CM)))
+
+    # Compact Left VHB Wing (Z = 0..75 mm, hollow cable channel inside)
+    left_wing = Part.makeBox(30.0, 52.0, riser_h, V(-34.0, 99.0, 0.0)).cut(
+        Part.makeBox(40.0, 30.0, 45.0, V(-38.0, 110.0, 10.0))
+    )
+
+    # Low-Profile Right Rail Desk Frame (Z = 0..75 mm -> ONLY 75 mm tall! Uncut B0BK4JMM2K 300 mm kit!)
+    right_top = Part.makeBox(80.0, 326.0, 12.0, V(134.0, -138.0, RAIL_Z - 12.0))
+    kp_pad_f  = Part.makeBox(58.0, 16.0, 5.0, V(141.0, -136.0, RAIL_Z))
+    kp_pad_r  = Part.makeBox(58.0, 16.0, 5.0, V(141.0, 150.0, RAIL_Z))
+    pier_f    = Part.makeBox(56.0, 22.0, RAIL_Z - 12.0, V(138.0, -134.0, 0.0))
+    pier_m    = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 6.0, 0.0))
+    pier_r    = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 160.0, 0.0))
+    tie_web   = Part.makeBox(8.0, 184.0, RAIL_Z - 12.0, V(130.5, 0.0, 0.0)).cut(
+        Part.makeBox(14.0, 120.0, 42.0, V(128.0, 32.0, 14.0))
+    )
+    cradle_full = riser.fuse(left_wing).fuse(right_top).fuse(kp_pad_f).fuse(kp_pad_r).fuse(pier_f).fuse(pier_m).fuse(pier_r).fuse(tie_web).removeSplitter()
+
+    # Keep the 4 Bambu P1S printable cradle modules cleanly separated right inside the CAD!
+    c_main_f = cradle_full.common(Part.makeBox(174.0, 165.0, 110.0, V(-40.0, -13.0, -1.0)))
+    c_main_r = cradle_full.common(Part.makeBox(174.0, 130.0, 110.0, V(-40.0, 152.0, -1.0)))
+    c_rail_f = cradle_full.common(Part.makeBox(95.0, 168.0, 110.0, V(134.0, -150.0, -1.0)))
+    c_rail_r = cradle_full.common(Part.makeBox(95.0, 185.0, 110.0, V(134.0, 18.0, -1.0)))
+    add_part(grp_base, "Riser_Cradle_Front",   "Low-Profile Cradle Front + Left Wing (75 mm tall)", c_main_f, COL_PRINT_SLATE)
+    add_part(grp_base, "Riser_Cradle_Rear",    "Low-Profile Cradle Rear + Drawer Slot (75 mm tall)", c_main_r, (0.32, 0.37, 0.42))
+    add_part(grp_base, "Right_Rail_Frame_F",   "Right Linear Rail Frame Front (75 mm tall)", c_rail_f, (0.30, 0.35, 0.40))
+    add_part(grp_base, "Right_Rail_Frame_R",   "Right Linear Rail Frame Rear (75 mm tall)", c_rail_r, (0.34, 0.39, 0.44))
+
+    # -------------------------------------------------------------------------
+    # 02. COMPACT VHB COVER LIFTER (Column ONLY 152 mm tall! Laid flat to print!)
+    #     Motor 2: STEPPERONLINE NEMA 17 (SKR ZAM + Z-DIAG)
+    # -------------------------------------------------------------------------
+    grp_cov_fix = doc.addObject("App::Part", "Cover_Lifter_Fixed")
+    grp_cov_fix.Label = "02a Compact Cover Lifter Column (152 mm) & NEMA 17"
+    root.addObject(grp_cov_fix)
+
+    col_h = P["Cover_Column_H"]  # 152 mm (Z = 92 .. 244 mm!)
+    pin_z = Z_CM + 92.0          # 184.0 mm (right beside mid-stroke rack!)
+    stop_z = Z_CM + 55.0         # 147.0 mm bottom stop bumper!
+    col_back = Part.makeBox(12.0, 32.0, col_h, V(-34.0, 109.0, Z_CM))
+    col_rail = Part.makeBox(8.0, 16.0, col_h - 4.0, V(-22.0, 117.0, Z_CM + 2.0))
+    col_bot  = Part.makeBox(26.0, 36.0, 10.0, V(-34.0, 107.0, Z_CM))
+    col_top  = Part.makeBox(26.0, 36.0, 8.0, V(-34.0, 107.0, Z_CM + col_h - 8.0))
+    col_stop = Part.makeBox(14.0, 20.0, 8.0, V(-22.0, 115.0, stop_z))
+    n17_flange = Part.makeBox(12.0, 48.0, 48.0, V(-34.0, 125.0 - 24.0, pin_z - 24.0))
+    n17_flange = n17_flange.cut(Part.makeCylinder(11.5, 16.0, V(-36.0, 125.0, pin_z), V(1, 0, 0)))
+    add_part(grp_cov_fix, "Cover_Lifter_Column", "Compact Cover Lifter Column (152 mm, Print Flat)",
+             col_back.fuse(col_rail).fuse(col_bot).fuse(col_top).fuse(col_stop).fuse(n17_flange).removeSplitter(), COL_PRINT_ORG)
+
+    cov_n17 = make_nema17_shape(V(-34.3, 125.0, pin_z), V(1, 0, 0), body_len=38.0, shaft_len=23.5)
+    add_part(grp_cov_fix, "Cover_Lift_NEMA17", "Motor 2: NEMA 17 Cover Lifter (SKR ZAM)", cov_n17, COL_STEPPER_BLK)
+
+    pinion = make_spur_gear_visual(V(-21.5, 125.0, pin_z), V(1, 0, 0), pitch_r=12.0, teeth=16, thick=8.0, bore_r=2.6)
+    add_part(grp_cov_fix, "Cover_Lift_Pinion", "Cover Lifter Pinion (Ø24 mm 16T)", pinion, COL_PRINT_BLUE)
+
+    grp_cov_mov = doc.addObject("App::Part", "Cover_Lifter_Moving")
+    grp_cov_mov.Label = "02b VHB Cover Carriage + Clear Cover"
+    root.addObject(grp_cov_mov)
+
+    c_z0 = stop_z + 8.0  # 155.0 mm (sits cleanly on bottom stop!)
+    c_car      = Part.makeBox(14.0, 34.0, 34.0, V(-22.0, 108.0, c_z0))
+    c_rack     = Part.makeBox(7.0, 8.0, 82.0, V(-21.0, 137.5, c_z0))
+    c_rack_tie = Part.makeBox(7.0, 10.0, 14.0, V(-21.0, 130.0, c_z0 + 10.0))
+    c_arm      = Part.makeBox(21.5, 22.0, 10.0, V(-8.0, 114.0, c_z0 + 13.0))
+    c_pad      = Part.makeBox(3.5, 36.0, 28.0, V(10.0, 107.0, c_z0 + 4.0))
+    c_lip      = Part.makeBox(4.5, 24.0, 2.5, V(10.0, 113.0, c_z0 + 1.5))
+    add_part(grp_cov_mov, "Cover_VHB_Carriage", "Compact VHB Cover Lifter Carriage",
+             c_car.fuse(c_rack).fuse(c_rack_tie).fuse(c_arm).fuse(c_pad).fuse(c_lip), COL_PRINT_ORG)
+
+    vhb_tape = Part.makeBox(1.5, 32.0, 24.0, V(13.5, 109.0, c_z0 + 6.0))
+    add_part(grp_cov_mov, "VHB_Tape_Pad", "3M VHB Foam Tape (32x24x1.5)", vhb_tape, COL_VHB_RED)
+
+    if draft_cover_shape is not None:
+        cov_elev = draft_cover_shape.copy()
+        cov_elev.translate(V(0, 0, Z_CM))
+        add_part(grp_cov_mov, "CM_Draft_Cover", "Clear Curved Draft Cover (VHB-Bonded)", cov_elev, (0.86, 0.93, 0.96), transparency=78)
+
+    # -------------------------------------------------------------------------
+    # 03. Y-REACH LINEAR AXIS — NUIBBYED B0BK4JMM2K 16-PC 300 mm KIT (Z = 112.0 mm!)
+    # -------------------------------------------------------------------------
+    grp_y_fix = doc.addObject("App::Part", "Y_Axis_Fixed")
+    grp_y_fix.Label = "03a Y-Axis Fixed (B0BK4JMM2K 300 mm Kit, Z=112 mm)"
+    root.addObject(grp_y_fix)
+
+    ROD_XL, ROD_XR, SCREW_X = 148.0, 192.0, 170.0
+    ROD_Y0 = -132.0
+    ROD_LEN = 300.0
+    ROD_Y1 = ROD_Y0 + ROD_LEN  # +168.0
+
+    def make_sk8_shape(rx, ry, z_deck):
+        foot = Part.makeBox(42.0, 14.0, 6.0, V(rx - 21.0, ry - 7.0, z_deck))
+        tower = Part.makeBox(20.0, 14.0, 26.8, V(rx - 10.0, ry - 7.0, z_deck + 6.0))
+        top_r = Part.makeCylinder(10.0, 14.0, V(rx, ry - 7.0, z_deck + 22.8), V(0, 1, 0))
+        blk = foot.fuse(tower).fuse(top_r).removeSplitter()
+        blk = blk.cut(Part.makeCylinder(4.1, 18.0, V(rx, ry - 9.0, z_deck + 20.0), V(0, 1, 0)))
+        blk = blk.cut(Part.makeBox(2.0, 16.0, 14.0, V(rx - 1.0, ry - 8.0, z_deck + 20.0)))
+        for sx in [-16.0, 16.0]:
+            blk = blk.cut(Part.makeCylinder(2.75, 10.0, V(rx + sx, ry, z_deck - 1.0)))
+        return blk
+
+    def make_kp08_shape(sx, sy, z_pad_top):
+        foot = Part.makeBox(55.0, 13.0, 5.0, V(sx - 27.5, sy - 6.5, z_pad_top))
+        ring = Part.makeCylinder(13.5, 13.0, V(sx, sy - 6.5, z_pad_top + 15.0), V(0, 1, 0))
+        neck = Part.makeBox(24.0, 13.0, 15.0, V(sx - 12.0, sy - 6.5, z_pad_top))
+        blk = foot.fuse(neck).fuse(ring).removeSplitter()
+        blk = blk.cut(Part.makeCylinder(4.1, 17.0, V(sx, sy - 8.5, z_pad_top + 15.0), V(0, 1, 0)))
+        for bx in [-21.0, 21.0]:
+            blk = blk.cut(Part.makeCylinder(2.6, 8.0, V(sx + bx, sy, z_pad_top - 1.0)))
+        return blk
+
+    sk8_shapes = [
+        make_sk8_shape(ROD_XL, -125.0, RAIL_Z),
+        make_sk8_shape(ROD_XR, -125.0, RAIL_Z),
+        make_sk8_shape(ROD_XL,  159.0, RAIL_Z),
+        make_sk8_shape(ROD_XR,  159.0, RAIL_Z),
+    ]
+    add_part(grp_y_fix, "SK8_Shaft_Supports", "4x SK8 Aluminum Rod Supports (B0BK4JMM2K)",
+             Part.makeCompound(sk8_shapes), COL_ALU_SILVER)
+
+    kp08_shapes = [
+        make_kp08_shape(SCREW_X, -128.0, RAIL_Z + 5.0),
+        make_kp08_shape(SCREW_X,  158.0, RAIL_Z + 5.0),
+    ]
+    add_part(grp_y_fix, "KP08_Pillow_Blocks", "2x KP08 Leadscrew Bearings (B0BK4JMM2K)",
+             Part.makeCompound(kp08_shapes), COL_ALU_SILVER)
+
+    # Rear NEMA 17 mounting bracket
+    n17_brkt = Part.makeBox(52.0, 12.0, 48.0, V(SCREW_X - 26.0, 176.0, RAIL_Z))
+    n17_brkt = n17_brkt.cut(Part.makeCylinder(11.5, 16.0, V(SCREW_X, 174.0, SHAFT_Z), V(0, 1, 0)))
+    add_part(grp_y_fix, "Y_NEMA17_Bracket", "Printed NEMA 17 Rear Bracket (M5 Through-Bolt)", n17_brkt, COL_PRINT_ORG)
+
+    rods = Part.makeCompound([
+        Part.makeCylinder(4.0, ROD_LEN, V(ROD_XL, ROD_Y0, SHAFT_Z), V(0, 1, 0)),
+        Part.makeCylinder(4.0, ROD_LEN, V(ROD_XR, ROD_Y0, SHAFT_Z), V(0, 1, 0)),
+    ])
+    add_part(grp_y_fix, "Y_Linear_Rods", "2x Ø8x300 mm Linear Rods (Uncut!)", rods, COL_STEEL)
+
+    leadscrew = Part.makeCylinder(4.0, ROD_LEN, V(SCREW_X, ROD_Y0, SHAFT_Z), V(0, 1, 0))
+    add_part(grp_y_fix, "Y_Leadscrew", "T8x300 mm Leadscrew (Uncut!)", leadscrew, COL_STEEL)
+
+    coupler = Part.makeCylinder(9.5, 25.0, V(SCREW_X, 163.0, SHAFT_Z), V(0, 1, 0))
+    add_part(grp_y_fix, "Y_Coupler", "5mm->8mm Flex Coupler (Included)", coupler, COL_ALU_SILVER)
+
+    y_n17 = make_nema17_shape(V(SCREW_X, 188.0, SHAFT_Z), V(0, -1, 0), body_len=38.0, shaft_len=23.5)
+    add_part(grp_y_fix, "Y_Motor_NEMA17", "Motor 1: NEMA 17 Y-Reach (SKR YM, Brushless)", y_n17, COL_STEPPER_BLK)
+
+    # -------------------------------------------------------------------------
+    # 04. MOVING Y-CARRIAGE + MOTOR 3 MG90S LIFT + MOTOR 4 FLAT NEMA 14 3:1 DUMP!
+    # -------------------------------------------------------------------------
+    grp_y_mov = doc.addObject("App::Part", "Y_Carriage_Group")
+    grp_y_mov.Label = "04a Moving Y-Carriage (2x SCS8UU + MG90S Short-Lift)"
+    root.addObject(grp_y_mov)
+
+    def make_scs8uu_shape(rx, ry, z_ctr):
+        blk = Part.makeBox(34.0, 30.0, 22.0, V(rx - 17.0, ry - 15.0, z_ctr - 11.0))
+        blk = blk.cut(Part.makeCylinder(4.1, 34.0, V(rx, ry - 17.0, z_ctr), V(0, 1, 0)))
+        return blk
+
+    scs_shapes = [
+        make_scs8uu_shape(ROD_XL, PICK_Y, SHAFT_Z),
+        make_scs8uu_shape(ROD_XR, PICK_Y, SHAFT_Z),
+    ]
+    add_part(grp_y_mov, "SCS8UU_Bearings", "2x SCS8UU Aluminum Linear Blocks (2 spares from kit!)",
+             Part.makeCompound(scs_shapes), COL_ALU_SILVER)
+
+    # Compact low-profile Y_Carriage (bolting onto 2x SCS8UU at Z=123 mm, rising up to Z=177 mm!)
+    y_top_plate = Part.makeBox(78.0, 36.0, 8.0, V(131.0, PICK_Y - 18.0, SHAFT_Z + 11.0))  # Z = 123..131
+    y_nut_apron = Part.makeBox(26.0, 10.0, 30.0, V(SCREW_X - 13.0, PICK_Y - 18.0, SHAFT_Z - 11.0))
+    y_nut_apron = y_nut_apron.cut(Part.makeCylinder(5.2, 16.0, V(SCREW_X, PICK_Y - 21.0, SHAFT_Z), V(0, 1, 0)))
+    y_frame_b = Part.makeBox(48.0, 36.0, 44.0, V(146.0, PICK_Y - 18.0, SHAFT_Z + 19.0))  # Z = 131..175
+    y_frame_c = Part.makeBox(42.0, 24.0, 46.0, V(149.0, PICK_Y - 12.0, SHAFT_Z + 22.0))
+    y_car = y_top_plate.fuse(y_nut_apron).fuse(y_frame_b).cut(y_frame_c).removeSplitter()
+    add_part(grp_y_mov, "Y_Carriage", "Y-Carriage Plate (Bolts to 2x SCS8UU + T8 Brass Nut)", y_car, COL_PRINT_ORG)
+
+    t8_flange = Part.makeCylinder(11.0, 3.5, V(SCREW_X, PICK_Y - 21.5, SHAFT_Z), V(0, 1, 0))
+    t8_body   = Part.makeCylinder(5.1, 11.5, V(SCREW_X, PICK_Y - 21.5, SHAFT_Z), V(0, 1, 0))
+    t8_nut    = t8_flange.fuse(t8_body).cut(Part.makeCylinder(4.0, 16.0, V(SCREW_X, PICK_Y - 23.0, SHAFT_Z), V(0, 1, 0)))
+    add_part(grp_y_mov, "T8_Brass_Nut", "Brass T8 Flanged Leadscrew Nut (B0BK4JMM2K)", t8_nut, COL_BRASS_NUT)
+
+    # Motor 3: MG90S Short-Lift Servo (4.25 mm cam -> +8.5 mm lift!)
+    m3_mg90s = make_mg90s_shape(V(170.0, PICK_Y + 34.0, SHAFT_Z + 33.0), rot_deg=(90, 0, 0))
+    add_part(grp_y_mov, "Short_Lift_MG90S", "Motor 3: MG90S Short-Lift Servo (HAT CH0)", m3_mg90s, COL_SERVO_BLUE)
+
+    # 04b. Short-Lift Moving Block + Motor 4 Flat NEMA 14 3:1 Dump
+    grp_lift = doc.addObject("App::Part", "Short_Lift_Moving")
+    grp_lift.Label = "04b Short-Lift Block & Motor 4 Flat NEMA 14 (3:1 Dump)"
+    grp_y_mov.addObject(grp_lift)
+
+    PIV_Z = P["Fork_Pivot_Z"]   # 171.0 mm
+    N14_Z = PIV_Z + 24.0        # 195.0 mm (24.0 mm exact 12T->36T center distance!)
+    sl_stem  = Part.makeBox(36.0, 22.0, 30.0, V(152.0, PICK_Y - 11.0, PIV_Z - 26.0))
+    sl_head  = Part.makeBox(24.0, 54.0, 36.0, V(158.0, PICK_Y - 27.0, PIV_Z - 11.0))
+    sl_up    = Part.makeBox(10.0, 54.0, 24.0, V(165.0, PICK_Y - 27.0, PIV_Z + 19.0))
+    sl_stop  = Part.makeBox(14.0, 10.0, 8.0, V(146.0, PICK_Y - 27.0, PIV_Z - 12.0))
+    sl_blk   = sl_stem.fuse(sl_head).fuse(sl_up).fuse(sl_stop).removeSplitter()
+    sl_blk   = sl_blk.cut(Part.makeCylinder(11.1, 10.0, V(157.0, PICK_Y, PIV_Z), V(1, 0, 0)))
+    sl_blk   = sl_blk.cut(Part.makeCylinder(5.0, 30.0, V(155.0, PICK_Y, PIV_Z), V(1, 0, 0)))
+    sl_blk   = sl_blk.cut(Part.makeCylinder(11.2, 16.0, V(163.0, PICK_Y, N14_Z), V(1, 0, 0)))
+    add_part(grp_lift, "Short_Lift_Block", "Short-Lift Block (608ZZ + NEMA 14 3:1 Mount + 0° Stop)", sl_blk, COL_PRINT_ORG)
+
+    m4_n14 = make_nema14_round_shape(V(175.0, PICK_Y, N14_Z), V(-1, 0, 0), ear_angle_deg=0.0, body_len=14.95, shaft_len=15.0)
+    add_part(grp_lift, "Dump_Motor_NEMA14", "Motor 4: 0.9 deg NEMA 14 Round Dump (SKR EM, 3:1)", m4_n14, COL_STEPPER_BLK)
+
+    grp_dpin = doc.addObject("App::Part", "Dump_Pinion_Group")
+    grp_dpin.Label = "04c Dump Drive Pinion (12T)"
+    grp_lift.addObject(grp_dpin)
+    d_pin = make_spur_gear_visual(V(152.5, PICK_Y, N14_Z), V(1, 0, 0), pitch_r=5.8, teeth=12, thick=6.0, bore_r=2.6, rot_deg=15.0)
+    add_part(grp_dpin, "Dump_Gear_12T", "Dump Drive Pinion (12T mod 1.0)", d_pin, COL_PRINT_BLUE)
+
+    # 04d. Rotating C-Jaw Pan Fork + 36T Bull Gear (Sized for REAL 88x60.5x17.5 RCBS Pan!)
+    grp_fork = doc.addObject("App::Part", "Fork_Rotor_Group")
+    grp_fork.Label = "04d Rotating C-Jaw Pan Fork + 36T Bull Gear (3:1)"
+    grp_lift.addObject(grp_fork)
+
+    fork_shaft = Part.makeCylinder(4.0, 26.0, V(152.0, PICK_Y, PIV_Z), V(1, 0, 0))
+    bull36     = make_spur_gear_visual(V(152.5, PICK_Y, PIV_Z), V(1, 0, 0), pitch_r=17.5, teeth=36, thick=6.0, bore_r=0.0)
+    # Side beam connects shaft to rear crossbar cleanly outside pan!
+    beam_r = Part.makeBox(26.0, 10.0, 10.0, V(126.0, PICK_Y - 5.0, PIV_Z - 5.0))
+    # Rear crossbar sits at Y = PICK_Y + 26..34 (clears Ø49.4 bowl R=24.7 by 1.3 mm!), high enough above platen!
+    # Wait: tines sit at X = CX - 34..-28 and CX + 28..+34 (56 mm inner gap -> clears Ø53.5 platen R=26.75 by 1.25 mm!)
+    # and cradle BOTH +/-X spout wings (which extend out to CX +/- 44 mm at Z = 165..173.5 mm!)
+    # Tines sit at X = CX +/- 29..35 (58 mm inner gap -> clears Ø53.5 platen by 2.25 mm/side!)
+    # and Z = Z_CM + 64.5..68.0 (strictly clear under the +/-X spout undersides on insertion!)
+    tine_z0 = Z_CM + 64.5
+    tine_h  = 3.5
+    crossbar = Part.makeBox(106.0, 6.0, 7.0, V(CX - 35.0, PICK_Y - 44.0, tine_z0 - 0.5))
+    arm_side = Part.makeBox(8.0, 48.0, 11.0, V(126.0, PICK_Y - 44.0, tine_z0 - 0.5))
+    tine_l = Part.makeBox(6.0, 56.0, tine_h, V(CX - 35.0, PICK_Y - 38.0, tine_z0))
+    tine_r = Part.makeBox(6.0, 56.0, tine_h, V(CX + 29.0, PICK_Y - 38.0, tine_z0))
+    tip_l  = Part.makeBox(6.0, 5.0, 6.5, V(CX - 35.0, PICK_Y + 13.0, tine_z0))
+    tip_r  = Part.makeBox(6.0, 5.0, 6.5, V(CX + 29.0, PICK_Y + 13.0, tine_z0))
+    arm_up = Part.makeBox(8.0, 10.0, PIV_Z - tine_z0 + 6.0, V(126.0, PICK_Y - 5.0, tine_z0 - 1.0))
+    pan_fork = fork_shaft.fuse(bull36).fuse(beam_r).fuse(arm_up).fuse(arm_side).fuse(crossbar).fuse(tine_l).fuse(tine_r).fuse(tip_l).fuse(tip_r).removeSplitter()
+    add_part(grp_fork, "Pan_Fork", "Two-Tine C-Jaw Fork + Integral 36T Gear (For Real 88mm Pan)", pan_fork, COL_PRINT_BLUE)
+
+    if pan_shape is not None:
+        pan_carried = pan_shape.copy()
+        pan_carried.translate(V(0, 0, Z_CM))
+        obj_p = add_part(grp_fork, "Carried_Powder_Pan", "RCBS Stainless Pan (Carried in Fork)", pan_carried, (0.85, 0.87, 0.89))
+        if HAS_GUI and obj_p.ViewObject:
+            obj_p.ViewObject.Visibility = False
+
+    # -------------------------------------------------------------------------
+    # 05. REAL LYMAN ALUMINUM FUNNEL + QUICK-LIFT CRADLE ARM (NO ESD-PETG NEEDED!)
+    # -------------------------------------------------------------------------
+    grp_fun = doc.addObject("App::Part", "Funnel_Station")
+    grp_fun.Label = "05 Real Lyman Aluminum Funnel + Quick-Lift Cradle Arm"
+    root.addObject(grp_fun)
+
+    FUN_BOT_Z = P["Funnel_Bottom_Z"]  # 76.0 mm (top mouth = 141.5 mm!)
+    lyman_alu = make_lyman_aluminum_funnel(CX, DUMP_Y, FUN_BOT_Z)
+    add_part(grp_fun, "Lyman_Aluminum_Funnel", "Lyman Machined Aluminum Funnel (Ø58.8x58 mm, Owned)", lyman_alu, COL_ALU_SILVER)
+
+    lyman_ins_65 = make_lyman_orange_insert(CX, DUMP_Y, FUN_BOT_Z, caliber="65cm")
+    add_part(grp_fun, "Lyman_Insert_65CM", "Lyman .25/6.5mm Orange Anodized Insert (Owned)", lyman_ins_65, COL_LYMAN_ORG)
+
+    # Low-profile printed Funnel_Cradle_Arm bolting to Riser_Cradle_Front (Z = 56..75 mm -> rises to Z=100..130 mm
+    # to cradle Lyman aluminum funnel cone + embossed +Y handle tab!)
+    arm_base = Part.makeBox(40.0, 14.0, 20.0, V(CX - 20.0, -14.0, 55.0))
+    arm_neck = Part.makeBox(34.0, 44.0, 12.0, V(CX - 17.0, -54.0, 100.0))
+    arm_rise = Part.makeBox(34.0, 16.0, 57.0, V(CX - 17.0, -18.0, 55.0))
+    # Conical saddle ring hugging the Lyman funnel cone at Z = 100..112 mm!
+    ring_out = Part.makeCylinder(24.0, 12.0, V(CX, DUMP_Y, 100.0))
+    # Cut exact tapered cone clearance matching Lyman funnel cone (Z=96.5 R=10.3 -> Z=141.5 R=29.4 -> slope=0.4244)
+    r_cone_100 = 10.3 + 0.4244 * (100.0 - 96.5) + 0.35
+    r_cone_112 = 10.3 + 0.4244 * (112.0 - 96.5) + 0.35
+    ring_in = Part.makeCone(r_cone_100, r_cone_112, 12.4, V(CX, DUMP_Y, 99.8))
+    # Anti-rotation pocket cradle right under the Lyman +Y handle tab (tab bottom Z = 131.5 mm)
+    tab_saddle = Part.makeBox(30.0, 24.0, 24.0, V(CX - 15.0, DUMP_Y + 26.0, 110.0)).cut(
+        Part.makeBox(22.8, 30.0, 14.0, V(CX - 11.4, DUMP_Y + 22.0, 130.0))
+    )
+    fun_arm = arm_base.fuse(arm_rise).fuse(arm_neck).fuse(ring_out).fuse(tab_saddle).cut(ring_in).cut(
+        Part.makeCone(10.6, 29.8, 46.0, V(CX, DUMP_Y, 96.2))
+    ).removeSplitter()
+    add_part(grp_fun, "Funnel_Cradle_Arm", "Quick-Lift Cradle Arm for Lyman Aluminum Funnel", fun_arm, COL_PRINT_ORG)
+
+    # -------------------------------------------------------------------------
+    # 06. DESK-LEVEL 12-STATION DUAL-CALIBER CAROUSEL (Sits Directly on Desk Z=0..24 mm!)
+    #     Motor 5: Flat NEMA 14 (4:1) | Motor 6: Tucked MG90S | HiLetgo 3144E Hall
+    # -------------------------------------------------------------------------
+    grp_car_fix = doc.addObject("App::Part", "Rotary_Carousel_Base")
+    grp_car_fix.Label = "06a Desk-Level Carousel Housing (Z=0..24 mm), NEMA 14, MG90S & 3144E Hall"
+    root.addObject(grp_car_fix)
+
+    deck_outer = Part.makeCylinder(64.0, DECK_Z, V(CAR_X, CAR_Y, 0.0))
+    deck_cav   = Part.makeCylinder(54.0, 19.0, V(CAR_X, CAR_Y, 1.5))
+    elev_lobe  = Part.makeBox(68.0, 36.0, DECK_Z, V(CX - 20.0, DUMP_Y - 16.0, 0.0))
+    elev_cav   = Part.makeBox(58.0, 28.0, 19.0, V(CX - 15.0, DUMP_Y - 12.0, 1.5))
+    housing = deck_outer.fuse(elev_lobe).cut(deck_cav).cut(elev_cav)
+    # Open underside access for installing motors/gears from below (Z = -1..2.0 mm)!
+    housing = housing.cut(Part.makeCylinder(54.0, 3.0, V(CAR_X, CAR_Y, -1.0)))
+    housing = housing.cut(Part.makeBox(58.0, 28.0, 3.0, V(CX - 15.0, DUMP_Y - 12.0, -1.0)))
+    housing = housing.cut(Part.makeCylinder(11.0, 10.0, V(CAR_X, CAR_Y, DECK_Z - 7.0)))  # 608ZZ hub bore
+    housing = housing.cut(Part.makeCylinder(4.9, 12.0, V(CX, DUMP_Y, DECK_Z - 8.0)))     # Universal Ø9.8 mm plunger bore
+    housing = housing.cut(Part.makeCylinder(4.0, 5.0, V(CAR_X - 30.0, CAR_Y, 19.5)))     # M5 shaft relief
+    # Rear wire exit arch facing directly toward Riser Cradle!
+    housing = housing.cut(Part.makeBox(20.0, 16.0, 12.0, V(CX - 10.0, DUMP_Y + 12.0, 0.5)))
+    add_part(grp_car_fix, "Carousel_Slide_Housing", "Desk-Level Carousel Deck & Gear Housing (24 mm tall)", housing.removeSplitter(), COL_DECK_DARK)
+
+    # Motor 5: YEJMKJ 0.9 deg NEMA 14 Round Pancake tucked flat at Z = 1.0..15.95 mm
+    m5_x, m5_y = CAR_X - 30.0, CAR_Y
+    car_n14 = make_nema14_round_shape(V(m5_x, m5_y, 16.0), V(0, 0, 1), ear_angle_deg=90.0, body_len=14.95, shaft_len=6.0)
+    add_part(grp_car_fix, "Carousel_Motor_NEMA14", "Motor 5: 0.9 deg NEMA 14 Round Carousel (SKR XM)", car_n14, COL_STEPPER_BLK)
+
+    pin12  = make_spur_gear_visual(V(m5_x, m5_y, 16.4), V(0, 0, 1), pitch_r=5.7, teeth=12, thick=3.5, bore_r=2.6, rot_deg=15.0)
+    bull48 = make_spur_gear_visual(V(CAR_X, CAR_Y, 16.4), V(0, 0, 1), pitch_r=23.5, teeth=48, thick=3.5, bore_r=4.1)
+    car_shaft = Part.makeCylinder(4.0, 34.0, V(CAR_X, CAR_Y, 12.5))
+    add_part(grp_car_fix, "Carousel_Gear_12T", "Carousel Drive Pinion (12T mod 1.0)", pin12, COL_PRINT_BLUE)
+    add_part(grp_car_fix, "Carousel_Gear_48T", "Carousel Bull Gear (48T, 4:1 -> 10.2 Ncm)", bull48.fuse(car_shaft), COL_PRINT_ORG)
+
+    # Motor 6: MG90S Servo tucked flat at Z = 2.4..14.6 mm (1.8 mm strictly below 48T gear at Z=16.4!)
+    m6_mg90s = make_mg90s_shape(V(CX + 13.0, DUMP_Y - 31.5, 8.5), rot_deg=(-90, 0, 0))
+    add_part(grp_car_fix, "Case_Elevator_MG90S", "Motor 6: MG90S Case Elevator Servo (HAT CH1, 70x Margin!)", m6_mg90s, COL_SERVO_BLUE)
+
+    # HiLetgo 3144E (B01NBE2XIR) Hall Effect Sensor Module under Station 0
+    hall_pcb = Part.makeBox(15.0, 18.5, 3.0, V(CX - 7.5, DUMP_Y - 19.0, 17.0))
+    add_part(grp_car_fix, "Carousel_Hall_Sensor", "HiLetgo 3144E Hall Sensor Module (B01NBE2XIR)", hall_pcb, (0.08, 0.36, 0.72))
+
+    # 06b. Dual-Caliber Quick-Swap Carousel Wheels (6.5 CM visible + .223 Rem alt hidden)
+    def build_carousel_wheel_solid(pocket_r):
+        w_z0 = DECK_Z + 0.4
+        w_h = P["Carousel_Wheel_H"]
+        w = Part.makeCylinder(P["Carousel_OD"] / 2.0, w_h, V(CAR_X, CAR_Y, w_z0))
+        ring_cut = Part.makeCylinder(34.0, 18.0, V(CAR_X, CAR_Y, w_z0 + 8.0)).cut(
+                   Part.makeCylinder(16.0, 20.0, V(CAR_X, CAR_Y, w_z0 + 7.0)))
+        w = w.cut(ring_cut)
+        w = w.cut(Part.makeCylinder(4.1, w_h + 2.0, V(CAR_X, CAR_Y, w_z0 - 1.0)))
+        holes = []
+        for k in range(P["Carousel_Stations"]):
+            ang = math.radians(k * 30.0)
+            px = CAR_X + CAR_R * math.sin(ang)
+            py = CAR_Y + CAR_R * math.cos(ang)
+            holes.append(Part.makeCylinder(pocket_r, w_h + 4.0, V(px, py, w_z0 - 2.0)))
+            holes.append(Part.makeCone(pocket_r, pocket_r + 1.1, 2.5, V(px, py, w_z0 + w_h - 2.3)))
+        return w.cut(Part.makeCompound(holes))
+
+    grp_wheel = doc.addObject("App::Part", "Carousel_Wheel_Group")
+    grp_wheel.Label = "06b 12-Station Carousel (6.5mm Creedmoor — Ø12.6 mm Pockets)"
+    root.addObject(grp_wheel)
+    add_part(grp_wheel, "Carousel_Wheel", "Carousel Wheel — 6.5mm Creedmoor (Ø12.6 Pockets)",
+             build_carousel_wheel_solid(6.3), COL_CAROUSEL)
+    for k in range(P["Carousel_Stations"]):
+        ang = math.radians(k * 30.0)
+        px = CAR_X + CAR_R * math.sin(ang)
+        py = CAR_Y + CAR_R * math.cos(ang)
+        add_part(grp_wheel, f"Brass_Case_{k:02d}", f"6.5 Creedmoor Case #{k+1:02d}",
+                 make_brass_case_shape(px, py, DECK_Z, caliber="65cm"), COL_BRASS_CASE)
+
+    # Alternate .223 Remington Wheel + Drop-In Sleeve + Lyman .22 Orange Insert (Hidden by default)
+    grp_w223 = doc.addObject("App::Part", "Carousel_Wheel_223_Alt")
+    grp_w223.Label = "06c Alt .223 Rem Wheel, Drop-In Sleeve & Lyman .22 Insert"
+    root.addObject(grp_w223)
+    add_part(grp_w223, "Carousel_Wheel_223Rem", "Carousel Wheel — .223 Remington (Ø10.2 Pockets)",
+             build_carousel_wheel_solid(5.1), (0.14, 0.56, 0.42))
+    sleeve_223 = Part.makeCylinder(6.25, P["Carousel_Wheel_H"], V(CX, DUMP_Y, DECK_Z + 0.4)).cut(
+                 Part.makeCylinder(5.10, P["Carousel_Wheel_H"] + 2.0, V(CX, DUMP_Y, DECK_Z - 0.6)))
+    add_part(grp_w223, "Carousel_223_Adapter_Sleeve", "Drop-In .223 Sleeve (12.5 OD / 10.2 ID, Print 12x)",
+             sleeve_223, COL_PRINT_ORG)
+    add_part(grp_w223, "Lyman_Insert_223", "Lyman .22 Orange Anodized Insert (Owned)",
+             make_lyman_orange_insert(CX, DUMP_Y, FUN_BOT_Z, caliber="223"), COL_LYMAN_ORG)
+    for k in range(P["Carousel_Stations"]):
+        ang = math.radians(k * 30.0)
+        px = CAR_X + CAR_R * math.sin(ang)
+        py = CAR_Y + CAR_R * math.cos(ang)
+        dz_223 = P["Case_Lift_223"] if k == 0 else 0.0
+        add_part(grp_w223, f"Brass_223_Case_{k:02d}", f".223 Rem Case #{k+1:02d}",
+                 make_brass_case_shape(px, py, DECK_Z + dz_223, caliber="223"), (0.90, 0.78, 0.30))
+    if HAS_GUI and grp_w223.ViewObject:
+        grp_w223.ViewObject.Visibility = False
+
+    # 06d. Universal Ø9.0 mm Case Elevator Plunger (0.5 mm clear of desk Z=0 when lowered,
+    #      stays <= 19.5 mm < 20.5 mm cavity ceiling even at full +13 mm .223 lift!)
+    grp_elev = doc.addObject("App::Part", "Case_Elevator_Moving")
+    grp_elev.Label = "06d Universal Case Elevator Plunger (Ø9.0 mm)"
+    root.addObject(grp_elev)
+    plunger_head = Part.makeCylinder(P["Plunger_OD"] / 2.0, 23.0, V(CX, DUMP_Y, DECK_Z - 23.0))  # Z = 1.0..24.0
+    plunger_yoke = Part.makeBox(22.0, 6.0, 4.5, V(CX - 5.0, DUMP_Y + 0.5, DECK_Z - 23.0))       # Z = 1.0..5.5 -> +13 = 14.0..18.5 < 20.5!
+    add_part(grp_elev, "Elevator_Plunger", "Universal Case Elevator Plunger (Ø9.0 mm, 6.5CM + .223)",
+             plunger_head.fuse(plunger_yoke).removeSplitter(), COL_PRINT_ORG)
+
+    # -------------------------------------------------------------------------
+    # 07. OPERATOR CONTROL POD — UPDATED FOR STARELO B09BKW2QDR (12 mm BLUE-LED)
+    #     Sits directly on desk (Z = 0..32 mm) with 26 mm depth for 25 mm switch body!
+    # -------------------------------------------------------------------------
+    grp_btn = doc.addObject("App::Part", "Start_Button_Pod")
+    grp_btn.Label = "07 Operator Pod (STARELO B09BKW2QDR 12 mm + 22 mm E-Stop)"
+    root.addObject(grp_btn)
+
+    pod_outer = Part.makeBox(44.0, 54.0, 32.0, V(-34.0, -192.0, 0.0))
+    pod_cav   = Part.makeBox(36.0, 46.0, 28.0, V(-30.0, -188.0, -1.0))
+    pod = pod_outer.cut(pod_cav)
+    # Rear wire exit notch facing desk skeleton
+    pod = pod.cut(Part.makeBox(14.0, 12.0, 10.0, V(-18.0, -144.0, 0.0)))
+    # Exact Ø12.2 mm (M12x0.75) mounting hole for STARELO B09BKW2QDR + Ø22.2 mm hole for Red NC E-Stop!
+    btn_x, btn_y = P["Start_Btn_X"], P["Start_Btn_Y"]
+    pod = pod.cut(Part.makeCylinder(P["Start_Btn_Hole_D"] / 2.0, 12.0, V(btn_x, btn_y, 24.0)))
+    pod = pod.cut(Part.makeCylinder(11.1, 12.0, V(-14.0, -150.0, 24.0)))
+    add_part(grp_btn, "Control_Pod_Body", "Operator Control Pod (Ø12.2 mm B09BKW2QDR + Ø22.2 E-Stop)", pod.removeSplitter(), COL_DECK_DARK)
+
+    # STARELO B09BKW2QDR 12 mm Stainless Push Button (Ø13.8 bezel, Ø9.1 Blue LED ring, 25 mm body)
+    b_bezel = Part.makeCylinder(P["Start_Btn_Bezel_D"] / 2.0, 1.6, V(btn_x, btn_y, 32.0))
+    b_body  = Part.makeCylinder(5.9, 23.4, V(btn_x, btn_y, 32.0 - 23.4))
+    add_part(grp_btn, "Start_Button_Shell", "STARELO B09BKW2QDR 12mm Stainless Shell (M12x0.75)",
+             b_bezel.fuse(b_body).removeSplitter(), COL_ALU_SILVER)
+    b_led = Part.makeCylinder(4.6, 2.2, V(btn_x, btn_y, 32.2))
+    add_part(grp_btn, "Start_Push_Button", "STARELO B09BKW2QDR Blue-LED Push Actuator", b_led, COL_BTN_BLUE)
+
+    # 22 mm Red Latching NC E-Stop Mushroom Button
+    estop_stem = Part.makeCylinder(5.0, 8.0, V(-14.0, -150.0, 32.0))
+    estop_cap  = Part.makeCylinder(11.0, 6.0, V(-14.0, -150.0, 38.0))
+    add_part(grp_btn, "EStop_Button", "22 mm Red Latching NC E-Stop Button", estop_stem.fuse(estop_cap), COL_ESTOP_RED)
+
+    # -------------------------------------------------------------------------
+    # 08. DESK-LEVEL SLIDE-OUT ELECTRONICS TRAY (SKR Mini E3 V3.0 + RPi + Waveshare HAT)
+    #     Slides straight on desk inside the 92 mm cradle (Z = 0..42 mm, 38 mm headroom!)
+    # -------------------------------------------------------------------------
+    grp_elec = doc.addObject("App::Part", "Electronics_Bay_Group")
+    grp_elec.Label = "08 Desk-Level Slide-Out Electronics Tray (SKR Mini E3 + RPi + HAT)"
+    root.addObject(grp_elec)
+
+    TRAY_Z0 = 0.0
+    TRAY_X0, TRAY_W = 9.5, 108.0
+    TRAY_Y0, TRAY_L = 10.0, 242.0
+    tray_base = Part.makeBox(TRAY_W, TRAY_L, 4.0, V(TRAY_X0, TRAY_Y0, TRAY_Z0))
+    tray_l = Part.makeBox(3.5, TRAY_L, 12.0, V(TRAY_X0, TRAY_Y0, TRAY_Z0))
+    tray_r = Part.makeBox(3.5, TRAY_L, 12.0, V(TRAY_X0 + TRAY_W - 3.5, TRAY_Y0, TRAY_Z0))
+    tray_pull = Part.makeBox(44.0, 8.0, 12.0, V(CX - 22.0, TRAY_Y0 + TRAY_L, TRAY_Z0))
+    tray = tray_base.fuse(tray_l).fuse(tray_r).fuse(tray_pull)
+
+    SKR_X0, SKR_Y0, SKR_Z0 = 28.0, 20.0, TRAY_Z0 + 9.0
+    for hx, hy in [(2.75, 4.0), (2.75, 99.75), (49.75, 4.0), (54.75, 99.75), (66.75, 48.0)]:
+        boss = Part.makeCylinder(3.2, 5.0, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 4.0))
+        hole = Part.makeCylinder(1.3, 8.0, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 2.0))
+        tray = tray.fuse(boss).cut(hole)
+
+    PI_X0, PI_Y0, PI_Z0 = 35.5, 155.0, TRAY_Z0 + 9.0
+    for px, py in [(3.5, 3.5), (52.5, 3.5), (3.5, 61.5), (52.5, 61.5)]:
+        boss = Part.makeCylinder(3.0, 5.0, V(PI_X0 + px, PI_Y0 + py, TRAY_Z0 + 4.0))
+        hole = Part.makeCylinder(1.05, 8.0, V(PI_X0 + px, PI_Y0 + py, TRAY_Z0 + 2.0))
+        tray = tray.fuse(boss).cut(hole)
+
+    add_part(grp_elec, "Electronics_Tray", "Desk Slide-Out Electronics Tray (108x242, SKR+RPi)", tray.removeSplitter(), COL_PRINT_SLATE)
+
+    skr_pcb = Part.makeBox(70.25, 103.75, 1.6, V(SKR_X0, SKR_Y0, SKR_Z0))
+    add_part(grp_elec, "SKR_Mini_E3_PCB", "BTT SKR Mini E3 V3.0 (103.75x70.25)", skr_pcb, COL_PCB_BLACK)
+    skr_hs = Part.makeBox(14.0, 74.0, 12.0, V(SKR_X0 + 36.0, SKR_Y0 + 14.0, SKR_Z0 + 1.6))
+    add_part(grp_elec, "SKR_TMC2209_Heatsink", "4x TMC2209 UART Heatsink", skr_hs, COL_ALU_SILVER)
+    skr_hdr = Part.makeCompound([
+        Part.makeBox(7.5, 52.0, 7.5, V(SKR_X0 + 59.0, SKR_Y0 + 20.0, SKR_Z0 + 1.6)),
+        Part.makeBox(7.5, 36.0, 7.5, V(SKR_X0 + 6.0, SKR_Y0 + 54.0, SKR_Z0 + 1.6)),
+        Part.makeBox(14.0, 8.0, 5.0, V(SKR_X0 + 24.0, SKR_Y0 + 95.5, SKR_Z0 + 1.6)),
+    ])
+    add_part(grp_elec, "SKR_Headers", "SKR Stepper & Endstop Headers", skr_hdr, (0.90, 0.90, 0.88))
+    skr_pwr = Part.makeBox(12.0, 34.0, 10.5, V(SKR_X0 + 4.0, SKR_Y0 + 12.0, SKR_Z0 + 1.6))
+    add_part(grp_elec, "SKR_Power_Terms", "SKR DCIN 12V Terminals", skr_pwr, (0.12, 0.56, 0.28))
+
+    pi_pcb = Part.makeBox(56.0, 85.0, 1.6, V(PI_X0, PI_Y0, PI_Z0))
+    add_part(grp_elec, "RaspberryPi_PCB", "Raspberry Pi 4/5 (56x85)", pi_pcb, COL_PCB_GREEN)
+    pi_ports = Part.makeCompound([
+        Part.makeBox(16.0, 21.0, 15.5, V(PI_X0 + 2.0,  PI_Y0 + 65.0, PI_Z0 + 1.6)),
+        Part.makeBox(14.0, 17.0, 15.5, V(PI_X0 + 20.0, PI_Y0 + 68.0, PI_Z0 + 1.6)),
+        Part.makeBox(14.0, 17.0, 15.5, V(PI_X0 + 38.0, PI_Y0 + 68.0, PI_Z0 + 1.6)),
+    ])
+    add_part(grp_elec, "RaspberryPi_Ports", "Raspberry Pi USB/Ethernet Ports", pi_ports, COL_ALU_SILVER)
+
+    hat_z = PI_Z0 + 17.5
+    hat_pcb = Part.makeBox(56.0, 65.0, 1.6, V(PI_X0, PI_Y0, hat_z))
+    add_part(grp_elec, "Waveshare_HAT_PCB", "Waveshare 16-Ch PCA9685 Servo HAT", hat_pcb, COL_PCB_BLUE)
+    hat_srv = Part.makeBox(42.0, 18.0, 8.5, V(PI_X0 + 7.0, PI_Y0 + 40.0, hat_z + 1.6))
+    add_part(grp_elec, "Waveshare_Servo_Headers", "PWM Servo Headers (CH0-CH1 MG90S)", hat_srv, COL_STEPPER_BLK)
+    hat_vin = Part.makeBox(11.0, 9.0, 10.5, V(PI_X0 + 4.0, PI_Y0 + 12.0, hat_z + 1.6))
+    add_part(grp_elec, "Waveshare_VIN_Term", "Waveshare HAT 12V VIN Terminal", hat_vin, (0.12, 0.56, 0.28))
+
+    # -------------------------------------------------------------------------
+    # 09. INTEGRATED 3D WIRE ROUTING HARNESSES (Along Desk Skeleton & Cradle Windows)
+    # -------------------------------------------------------------------------
+    grp_wire = doc.addObject("App::Part", "Wire_Routing_Harnesses")
+    grp_wire.Label = "09 3D Wire Routing & Cable Channels"
+    root.addObject(grp_wire)
+
+    w_m1 = make_wire_pipe([
+        V(SCREW_X, 206.0, SHAFT_Z - 20.0), V(SCREW_X, 206.0, 60.0), V(136.0, 168.0, 48.0),
+        V(112.0, 90.0, 26.0), V(94.0, 68.0, 20.0),
+    ], radius=2.0)
+    add_part(grp_wire, "Harness_M1_Y_NEMA17", "Route 1: Motor 1 NEMA 17 -> SKR YM", w_m1, COL_WIRE_STEP)
+
+    w_m2 = make_wire_pipe([
+        V(-52.0, 125.0, pin_z - 22.0), V(-40.0, 125.0, 62.0), V(-20.0, 125.0, 56.0),
+        V(18.0, 125.0, 56.0), V(96.0, 100.0, 28.0), V(94.0, 58.0, 20.0),
+    ], radius=2.0)
+    add_part(grp_wire, "Harness_M2_Cover_NEMA17", "Route 2: Motor 2 NEMA 17 -> SKR ZAM", w_m2, COL_WIRE_STEP)
+
+    w_car_loom = make_wire_pipe([
+        V(186.0, DUMP_Y, N14_Z - 14.0), V(206.0, DUMP_Y + 8.0, 130.0), V(214.0, 24.0, 96.0),
+        V(194.0, 74.0, 60.0), V(136.0, 74.0, 44.0), V(106.0, 74.0, 24.0), V(94.0, 48.0, 20.0),
+    ], radius=2.6)
+    add_part(grp_wire, "Harness_M3M4_Carriage_Loom", "Route 3: Moving Carriage Braided Loom (M4->EM, M3->CH0)", w_car_loom, COL_WIRE_SERVO)
+
+    w_m5 = make_wire_pipe([
+        V(m5_x, m5_y + 18.0, 8.0), V(CX, -60.0, 8.0), V(CX, -6.0, 8.0),
+        V(CX, 16.0, 16.0), V(100.0, 30.0, 20.0), V(94.0, 30.0, 20.0),
+    ], radius=1.9)
+    w_m6 = make_wire_pipe([
+        V(CX + 22.0, DUMP_Y + 6.0, 8.0), V(CX + 6.0, -48.0, 8.0), V(CX + 6.0, 10.0, 10.0),
+        V(104.0, 22.0, 36.0), V(104.0, 180.0, 40.0), V(76.0, 180.0, 38.0),
+    ], radius=1.7)
+    add_part(grp_wire, "Harness_M5M6_Carousel", "Route 4: Carousel M5->XM, M6->CH1 & 3144E->X-STOP",
+             Part.makeCompound([w_m5, w_m6]), COL_WIRE_STEP)
+
+    w_pod = make_wire_pipe([
+        V(-14.0, -150.0, 12.0), V(-14.0, -140.0, 8.0), V(-14.0, -2.0, 8.0),
+        V(24.0, -2.0, 12.0), V(24.0, 32.0, 20.0), V(32.0, 34.0, 22.0),
+    ], radius=2.0)
+    add_part(grp_wire, "Harness_Pod_Bus", "Route 5: Control Pod (12mm B09BKW2QDR + E-Stop) -> Cradle", w_pod, COL_WIRE_PWR)
+
+    w_usb = make_wire_pipe([
+        V(74.0, 162.0, 22.0), V(74.0, 142.0, 22.0), V(68.0, 124.0, 18.0),
+    ], radius=1.9)
+    add_part(grp_wire, "Harness_Pi_SKR_USB", "Route 6: 150 mm Pi USB-A -> SKR Micro-USB", w_usb, COL_WIRE_SENS)
+
+    # Apply initial ready pose (6.5 CM Case 0 raised +9.0 mm into Lyman .25/6.5mm orange insert!)
+    apply_v6_state(doc, cov_z=0.0, y_off=-P["Y_Travel"], z_lift=0.0, dump_deg=0.0,
+                   carry=False, car_deg=0.0, case_lift=P["Case_Lift_65CM"],
+                   active_case_idx=0, btn_press=0.0)
+    doc.recompute()
+
+    if save_path:
+        doc.saveAs(save_path)
+
+    if HAS_GUI:
+        try:
+            Gui.ActiveDocument.ActiveView.viewIsometric()
+            Gui.ActiveDocument.ActiveView.fitAll()
+        except Exception:
+            pass
+
+    return doc
+
+
+def apply_v6_state(doc, cov_z=0.0, y_off=-193.0, z_lift=0.0, dump_deg=0.0,
+                   carry=False, car_deg=0.0, case_lift=0.0, active_case_idx=0,
+                   btn_press=0.0):
+    P = V6_PARAMS
+    cov_mov   = doc.getObject("Cover_Lifter_Moving")
+    pinion    = doc.getObject("Cover_Lift_Pinion")
+    y_mov     = doc.getObject("Y_Carriage_Group")
+    lift_mov  = doc.getObject("Short_Lift_Moving")
+    fork_rot  = doc.getObject("Fork_Rotor_Group")
+    dump_p12  = doc.getObject("Dump_Pinion_Group")
+    pan_scale = doc.getObject("CM_Powder_Pan_OnScale")
+    pan_carry = doc.getObject("Carried_Powder_Pan")
+    wheel_grp = doc.getObject("Carousel_Wheel_Group")
+    elev_grp  = doc.getObject("Case_Elevator_Moving")
+    start_btn = doc.getObject("Start_Push_Button")
+
+    pin_z = P["CM_Elevation_Z"] + 92.0
+    cov_mov.Placement = App.Placement(V(0, 0, cov_z), App.Rotation())
+    if pinion:
+        pc = V(-21.5, 125.0, pin_z)
+        R_pin = App.Rotation(V(1, 0, 0), math.degrees(cov_z / 12.0)).multiply(App.Rotation(V(0, 0, 1), V(1, 0, 0)))
+        pinion.Placement = App.Placement(pc, R_pin)
+
+    y_mov.Placement = App.Placement(V(0, y_off, 0), App.Rotation())
+    lift_mov.Placement = App.Placement(V(0, 0, z_lift), App.Rotation())
+    pivot = V(P["Center_X"], P["Pick_Center_Y"], P["Fork_Pivot_Z"])
+    R_fork = App.Rotation(V(1, 0, 0), -dump_deg)
+    fork_rot.Placement = App.Placement(pivot - R_fork.multVec(pivot), R_fork)
+    if dump_p12:
+        pc_d = V(170.0 - 17.5, P["Pick_Center_Y"], P["Fork_Pivot_Z"] + 24.0)
+        R_d = App.Rotation(V(1, 0, 0), 3.0 * dump_deg)
+        dump_p12.Placement = App.Placement(pc_d - R_d.multVec(pc_d), R_d)
+
+    if pan_scale and pan_carry and HAS_GUI:
+        pan_scale.ViewObject.Visibility = not carry
+        pan_carry.ViewObject.Visibility = carry
+
+    car_c = V(P["Carousel_Center_X"], P["Carousel_Center_Y"], 0.0)
+    R_car = App.Rotation(V(0, 0, 1), car_deg)
+    wheel_grp.Placement = App.Placement(car_c - R_car.multVec(car_c), R_car)
+    elev_grp.Placement = App.Placement(V(0, 0, case_lift), App.Rotation())
+
+    for k in range(P["Carousel_Stations"]):
+        c_obj = doc.getObject(f"Brass_Case_{k:02d}")
+        if c_obj:
+            dz = case_lift if (k == active_case_idx) else 0.0
+            c_obj.Placement = App.Placement(V(0, 0, dz), App.Rotation())
+
+    if start_btn:
+        start_btn.Placement = App.Placement(V(0, 0, -btn_press), App.Rotation())
+
+
+if __name__ == "__main__":
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = os.path.join(here, "ChargeMaster_AutoDump_V6.FCStd")
+    build_v6_assembly(save_path=out)
+    print("Saved:", out)

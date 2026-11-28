@@ -45,9 +45,12 @@ PARAMS = {
     "Platen_Center_Y":   121.0,   # Scale platen & pan axis Y
     "Platen_OD":          53.5,   # Sealed platen diameter (~2.1 in)
     "Platen_Top_Z":       64.0,   # Platen top weighing surface Z
-    "Pan_Base_OD":        42.0,   # Powder pan flat base OD
-    "Pan_Rim_Z":          80.5,   # Powder pan rim Z (resting on platen)
-    "Pan_Spout_Span":     92.0,   # Powder pan spout-to-spout width
+    "Pan_Base_OD":        35.0,   # Powder pan flat base OD (ruler-measured: 34.7 mm)
+    "Pan_Bowl_Rim_OD":    49.4,   # Powder pan circular bowl rim OD (ruler-measured: 49.4 mm)
+    "Pan_Rim_Z":          81.5,   # Powder pan rim Z (64.0 + 17.5 mm pan height)
+    "Pan_Spout_Span":     88.0,   # Powder pan spout-to-spout width (ruler-measured: 88.0 mm)
+    "Pan_Tab_Protrude":   11.3,   # Front diamond-knurled thumb tab protrusion (ruler-measured: 11.3 mm)
+    "Pan_Tab_Width":      25.5,   # Front thumb tab width (ruler-measured: 25.5 mm)
     "Tube_OD":            12.4,   # Metal dispense tube OD
     "Tube_ID":             9.0,   # Metal dispense tube ID
     "Tube_Tip_Y":        128.0,   # Dispense tube mouth Y
@@ -423,15 +426,16 @@ def build_model(save_path=None):
     platen = p_seal.fuse(p_stem).fuse(p_disc).removeSplitter()
     add_part(grp_scale, "Sealed_Platen", "Sealed Scale Platen (Ø53.5 mm)", platen, COL_DARK_GREY)
 
-    def make_pan_wire(rx, ry, spout_x, z, n=64):
+    def make_pan_wire(rx, ry, spout_x, z, n=72):
         pts = []
         for i in range(n):
             th = 2.0 * math.pi * i / n
             c = math.cos(th)
             s = math.sin(th)
-            spout_boost = spout_x * (abs(c) ** 5)
+            # Narrow tapering V-spouts along +/-X matching pics/PXL_20261128_165035056.jpg!
+            spout_boost = spout_x * (abs(c) ** 7)
             x = CX + (rx + spout_boost) * c
-            y = PLATEN_CY + ry * s * (1.0 - 0.18 * (abs(c) ** 4))
+            y = PLATEN_CY + ry * s * (1.0 - 0.30 * (abs(c) ** 5))
             pts.append(V(x, y, z))
         bs = Part.BSplineCurve()
         bs.interpolate(pts, PeriodicFlag=True)
@@ -439,24 +443,31 @@ def build_model(save_path=None):
 
     pan_z0 = PLATEN_TOP
     pan_h = P["Pan_Rim_Z"] - pan_z0
-    w_out_0 = make_pan_wire(P["Pan_Base_OD"] / 2.0, P["Pan_Base_OD"] / 2.0, 0.0, pan_z0)
-    w_out_1 = make_pan_wire(27.0, 26.0, 5.0, pan_z0 + pan_h * 0.36)
-    w_out_2 = make_pan_wire(31.5, 29.0, 14.5, pan_z0 + pan_h)
+    r_base = P["Pan_Base_OD"] / 2.0          # 17.5 mm
+    r_rim = P["Pan_Bowl_Rim_OD"] / 2.0       # 24.7 mm
+    spout_ext = P["Pan_Spout_Span"] / 2.0 - r_rim  # 44.0 - 24.7 = 19.3 mm per side!
+    w_out_0 = make_pan_wire(r_base, r_base, 0.0, pan_z0)
+    w_out_1 = make_pan_wire(21.8, 21.6, 5.5, pan_z0 + pan_h * 0.42)
+    w_out_2 = make_pan_wire(r_rim, r_rim, spout_ext, pan_z0 + pan_h)
     pan_outer = Part.makeLoft([w_out_0, w_out_1, w_out_2], True, False)
 
-    w_in_0 = make_pan_wire(P["Pan_Base_OD"] / 2.0 - 1.2, P["Pan_Base_OD"] / 2.0 - 1.2, 0.0, pan_z0 + 1.2)
-    w_in_1 = make_pan_wire(25.6, 24.6, 4.5, pan_z0 + pan_h * 0.39)
-    w_in_2 = make_pan_wire(30.2, 27.6, 13.5, pan_z0 + pan_h + 1.0)
+    w_in_0 = make_pan_wire(r_base - 1.1, r_base - 1.1, 0.0, pan_z0 + 1.1)
+    w_in_1 = make_pan_wire(20.6, 20.4, 5.0, pan_z0 + pan_h * 0.45)
+    w_in_2 = make_pan_wire(r_rim - 1.1, r_rim - 1.1, spout_ext - 1.0, pan_z0 + pan_h + 1.0)
     pan_inner = Part.makeLoft([w_in_0, w_in_1, w_in_2], True, False)
     pan_bowl = pan_outer.cut(pan_inner)
 
-    # Rounded front thumb grip tab (compact, seated low on front bowl with clear margin inside draft cover)
-    tab_rect = Part.makeBox(22.0, 6.0, 1.4, V(CX - 11.0, PLATEN_CY - 29.0, pan_z0 + 3.5))
-    tab_round = Part.makeCylinder(11.0, 1.4, V(CX, PLATEN_CY - 22.0, pan_z0 + 3.5))
-    tab_trim = Part.makeBox(40.0, 20.0, 5.0, V(CX - 20.0, PLATEN_CY - 22.0, pan_z0 + 2.0))
-    pan_tab = tab_round.fuse(tab_rect).cut(tab_trim)
+    # Top-rim diamond-knurled front thumb grip tab (-Y side: 25.5 mm wide, +11.3 mm past Ø49.4 rim!)
+    tab_w = P["Pan_Tab_Width"]
+    tab_p = P["Pan_Tab_Protrude"]
+    tab_z = pan_z0 + pan_h - 1.2
+    tab_r = tab_w / 2.0
+    tab_c = Part.makeCylinder(tab_r, 1.2, V(CX, PLATEN_CY - r_rim - tab_p + tab_r, tab_z))
+    tab_b = Part.makeBox(tab_w, tab_p, 1.2, V(CX - tab_r, PLATEN_CY - r_rim - tab_p + tab_r, tab_z))
+    tab_keep = Part.makeBox(tab_w + 4.0, tab_p + 10.0, 4.0, V(CX - tab_r - 2.0, PLATEN_CY - r_rim - tab_p - 1.0, tab_z - 1.0))
+    pan_tab = tab_c.fuse(tab_b).common(tab_keep).cut(pan_inner)
     powder_pan = pan_bowl.fuse(pan_tab).removeSplitter()
-    add_part(grp_scale, "Powder_Pan", "Aluminum Dual-Spout Powder Pan", powder_pan, COL_ALU_PAN)
+    add_part(grp_scale, "Powder_Pan", "RCBS Stainless Dual-Spout Pan (88x60.7x17.5 mm)", powder_pan, COL_ALU_PAN)
 
     # -------------------------------------------------------------------------
     # 6. REMOVABLE CLEAR CURVED DRAFT COVER

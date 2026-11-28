@@ -7,14 +7,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Reference photos (large local originals)
+pics/
+
 # Generated intermediate renders
 render_*.png
-
-# Legacy V0.9 - V4 design iterations (excluded; only latest V5.2 is tracked)
-ChargeMaster_Dumper.*
-*_V2*
-*_V3*
-*_V4*
-*_v2*
-*_v3*
-*_v4*
