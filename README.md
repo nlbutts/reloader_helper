@@ -25,6 +25,7 @@ Clone this repo and you can slice and print immediately:
 
 | File / Folder | Description |
 |---|---|
+| `ChargeMaster_AutoDump_V6_Bambu_P1S_PLA.3mf` | **One-click Bambu Studio project** (`Bambu Lab P1S 0.4 nozzle`, **Bambu PLA Basic**, 7 pre-arranged build plates covering all 25 parts with per-object wall/infill/ironing overrides baked in!). |
 | `stl/` (`01_`–`26_`, 26 files) | Ready-to-print Bambu P1S STLs (`<= 250 mm` XY, **max Z height `83 mm`!**), flat on `Z = 0`, including `6.5 CM` & `.223` wheels, drop-in `.223` sleeves, Lyman funnel cradle arm, `MG90S` cams, and `B09BKW2QDR` control pod. |
 | `ChargeMaster_AutoDump_V6.FCStd` | Complete **Auto-Dump V6.0** FreeCAD 1.0 assembly (50+ OCC collision checks verified `0.000 mm³` across all poses & `0°..170°` dump sweep). |
 | `RCBS_ChargeMaster_Link.FCStd` | Stock RCBS ChargeMaster Link reference CAD updated with the ruler-measured `88.0 × 60.5 × 17.5 mm` stainless pan. |
