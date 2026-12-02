@@ -565,6 +565,10 @@ def build_v6_assembly(save_path=None):
     for bx_n in (SCREW_X - 23.0, SCREW_X + 23.0):
         for by_n in (184.0, 198.0):
             rail_holes.append(Part.makeCylinder(2.8, 9.0, V(bx_n, by_n, RAIL_Z - 8.5)))
+    # - 4x M4 inserts on front face of Riser_Cradle_Front (Y = -4.0..+4.5) to bolt Funnel_Cradle_Arm (X = CX ± 25, Z = 61.5 / 72.0)!
+    for fx_m4 in (CX - 25.0, CX + 25.0):
+        for fz_m4 in (61.5, 72.0):
+            rail_holes.append(Part.makeCylinder(2.8, 9.0, V(fx_m4, -4.5, fz_m4), V(0, 1, 0)))
     cradle_full = cradle_full.cut(Part.makeCompound(rail_holes)).removeSplitter()
 
     # Keep the 4 Bambu P1S printable cradle modules cleanly separated right inside the CAD!
@@ -972,11 +976,12 @@ def build_v6_assembly(save_path=None):
     lyman_ins_65 = make_lyman_orange_insert(CX, DUMP_Y, FUN_BOT_Z, caliber="65cm")
     add_part(grp_fun, "Lyman_Insert_65CM", "Lyman .25/6.5mm Orange Anodized Insert (Owned)", lyman_ins_65, COL_LYMAN_ORG)
 
-    # Low-profile printed Funnel_Cradle_Arm bolting to Riser_Cradle_Front (Z = 56..75 mm -> rises to Z=100..130 mm
-    # to cradle Lyman aluminum funnel cone + embossed +Y handle tab!)
-    arm_base = Part.makeBox(40.0, 14.0, 20.0, V(CX - 20.0, -14.0, 55.0))
+    # Low-profile printed Funnel_Cradle_Arm bolting FLUSH to Riser_Cradle_Front (Y = -4.0 mm) via 4x M4 bolts + heat-set inserts!
+    # Wide 66 mm ear flange (X = CX ± 33.0, Y = -14.0..-4.0, Z = 55.0..77.5) puts all 4x M4 holes (X = CX ± 25, Z = 61.5 / 72.0)
+    # in open side ears with straight-on hex-key access & zero overlap with Riser_Cradle_Front!
+    arm_base = Part.makeBox(66.0, 10.0, 22.5, V(CX - 33.0, -14.0, 55.0))
     arm_neck = Part.makeBox(34.0, 44.0, 12.0, V(CX - 17.0, -54.0, 100.0))
-    arm_rise = Part.makeBox(34.0, 16.0, 57.0, V(CX - 17.0, -18.0, 55.0))
+    arm_rise = Part.makeBox(34.0, 14.0, 57.0, V(CX - 17.0, -18.0, 55.0))
     # Conical saddle ring hugging the Lyman funnel cone at Z = 100..112 mm!
     ring_out = Part.makeCylinder(24.0, 12.0, V(CX, DUMP_Y, 100.0))
     # Cut exact tapered cone clearance matching Lyman funnel cone (Z=96.5 R=10.3 -> Z=141.5 R=29.4 -> slope=0.4244)
@@ -989,8 +994,14 @@ def build_v6_assembly(save_path=None):
     )
     fun_arm = arm_base.fuse(arm_rise).fuse(arm_neck).fuse(ring_out).fuse(tab_saddle).cut(ring_in).cut(
         Part.makeCone(10.6, 29.8, 46.0, V(CX, DUMP_Y, 96.2))
-    ).removeSplitter()
-    add_part(grp_fun, "Funnel_Cradle_Arm", "Quick-Lift Cradle Arm for Lyman Aluminum Funnel", fun_arm, COL_PRINT_ORG)
+    )
+    # Cut 4x REAL M4 mounting through-holes (Ø4.4 mm) + front SHCS counterbores (Ø8.0 x 2.5 mm) matching Riser_Cradle_Front inserts!
+    for fx_m4 in (CX - 25.0, CX + 25.0):
+        for fz_m4 in (61.5, 72.0):
+            fun_arm = fun_arm.cut(Part.makeCylinder(2.2, 14.0, V(fx_m4, -16.0, fz_m4), V(0, 1, 0)))
+            fun_arm = fun_arm.cut(Part.makeCylinder(4.0,  3.5, V(fx_m4, -15.0, fz_m4), V(0, 1, 0)))
+    fun_arm = fun_arm.removeSplitter()
+    add_part(grp_fun, "Funnel_Cradle_Arm", "Quick-Lift Cradle Arm for Lyman Aluminum Funnel (4x M4 Bolted)", fun_arm, COL_PRINT_ORG)
 
     # -------------------------------------------------------------------------
     # 06. DIRECT-DRIVE 12-STATION DUAL-CALIBER CAROUSEL (ZERO GEARS! MG995 + REAL BOLT HOLES!)
