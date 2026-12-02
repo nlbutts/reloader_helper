@@ -628,13 +628,17 @@ def build_v6_assembly(save_path=None):
         Part.makeBox(18.0, 34.0, 58.0, V(-28.0, 108.0, -1.0))
     )
 
-    # Raised & Skeletonized Right Rail Desk Frame (Z = 0..112 mm -> hollow truss piers + open deck windows + 45° arch ribs!)
+    # Raised & Skeletonized Right Rail Desk Frame (Z = 0..112 mm -> hollow truss piers + aligned deck windows + 45° arch braces!)
     # Strictly M4 Heat-Set Inserts ONLY (ZERO M5!): 12x M4 inserts for SK8/KP08 (w/ M4 washers) + 4x M4 inserts for NEMA 17 bracket!
     ROD_XL, ROD_XR, SCREW_X = 155.0, 199.0, 177.0
     right_top = Part.makeBox(88.0, 342.0, 12.0, V(134.0, -138.0, RAIL_Z - 12.0))   # X=134..222, Y=-138..204, Z=100..112
-    # Skeletonize right_top deck between M4 hardware zones (4 large open windows -> 14 mm side rails + 12 mm cross-ribs!)
-    for wy0, wlen in [(-94.0, 48.0), (-34.0, 38.0), (32.0, 46.0), (90.0, 41.0)]:
-        right_top = right_top.cut(Part.makeBox(60.0, wlen, 16.0, V(148.0, wy0, RAIL_Z - 14.0)))
+    # Trim unused right cantilever overhang (X=198..222) in the two empty mid-spans (keeps full 88 mm at front/rear hardware & Joint 3!)
+    for ty0, tlen in [(-98.0, 102.0), (32.0, 102.0)]:
+        right_top = right_top.cut(Part.makeBox(26.0, tlen, 16.0, V(198.0, ty0, RAIL_Z - 14.0)))
+    # Skeletonize right_top deck strictly inside X=147..186 so BOTH X=134..147 & X=186..198 solid rails sit DIRECTLY over the piers & 45° braces!
+    # Solid 12 mm cross-ribs centered at Y=-53 (Y=-59..-47) and Y=+95 (Y=+89..+101) directly receive the 45° arch brace apexes!
+    for wy0, wlen in [(-96.0, 37.0), (-47.0, 49.0), (34.0, 55.0), (101.0, 33.0)]:
+        right_top = right_top.cut(Part.makeBox(39.0, wlen, 16.0, V(147.0, wy0, RAIL_Z - 14.0)))
     kp_pad_f  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0, -133.5, RAIL_Z))   # Y=-133.5..-117.5 (KP08 @ -125.5)
     kp_pad_r  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0,  154.5, RAIL_Z))   # Y=+154.5..+170.5 (KP08 @ +162.5)
 
@@ -660,34 +664,42 @@ def build_v6_assembly(save_path=None):
     pier_r = pier_r.cut(_pointed_win_y(148.0, 184.0, 156.0, 32.0, 14.0, 52.0))
     pier_r = pier_r.cut(_pointed_win_y(148.0, 184.0, 156.0, 32.0, 56.0, 94.0))
 
-    # Support-free 45° diagonal arch braces under right_top (turns 118-130 mm bridge spans into stiff self-supporting trusses!)
-    def _diag_strut_x(x0, w, y_lo, z_lo, y_hi, z_hi, t=8.0):
+    # Support-free 45° diagonal arch braces landing 100% SOLIDLY into BOTH longitudinal rails (X=139..145 & 187..193)
+    # AND the center cross-ribs (Y=-59..-47 & Y=+89..+101) — ZERO floating ends!
+    def _diag_strut_x(x0, w, y_lo, z_lo, y_hi, z_hi, t=9.0):
+        s_dir = 1.0 if y_hi > y_lo else -1.0
         pts = [
-            V(x0, y_lo, z_lo), V(x0, y_lo, z_lo + t),
-            V(x0, y_hi, z_hi + 2.0), V(x0, y_hi, z_hi - t),
+            V(x0, y_lo, z_lo),
+            V(x0, y_lo, z_lo + t),
+            V(x0, y_hi - s_dir * t, z_hi + 2.0),
+            V(x0, y_hi, z_hi + 2.0),
+            V(x0, y_hi, z_hi),
             V(x0, y_lo, z_lo),
         ]
         return Part.Face(Part.makePolygon(pts)).extrude(V(w, 0, 0))
 
     braces = []
-    for bx_s in (139.0, 188.0):
-        # Front span (pier_f Y=-112 -> mid-span Y=-53 -> pier_m Y=+6)
-        braces.append(_diag_strut_x(bx_s, 6.0, -112.0, 42.0, -56.0, 100.0))
-        braces.append(_diag_strut_x(bx_s, 6.0,    6.0, 42.0, -50.0, 100.0))
-        # Rear span (pier_m Y=+30 -> mid-span Y=+95 -> pier_r Y=+160)
-        braces.append(_diag_strut_x(bx_s, 6.0,   30.0, 38.0,  90.0, 100.0))
-        braces.append(_diag_strut_x(bx_s, 6.0,  160.0, 38.0, 100.0, 100.0))
+    for bx_s in (139.0, 187.0):
+        # Front span (pier_f Y=-112 -> cross-rib Y=-53 -> pier_m Y=+6)
+        braces.append(_diag_strut_x(bx_s, 6.0, -112.0, 41.0, -53.0, 100.0))
+        braces.append(_diag_strut_x(bx_s, 6.0,    6.0, 41.0, -53.0, 100.0))
+        # Rear span (pier_m Y=+30 -> cross-rib Y=+95 -> pier_r Y=+160)
+        braces.append(_diag_strut_x(bx_s, 6.0,   30.0, 35.0,  95.0, 100.0))
+        braces.append(_diag_strut_x(bx_s, 6.0,  160.0, 35.0,  95.0, 100.0))
 
     tie_web   = Part.makeBox(8.0, 184.0, 66.0, V(130.5, 0.0, 0.0)).cut(
         Part.makeBox(14.0, 120.0, 42.0, V(128.0, 32.0, 14.0))
     )
-    # Local 6 mm thick backing boss on Right_Rail_Frame_R at Y=80..104 so mid tie-web dovetail socket has solid backing!
-    mid_tie_boss_bot = Part.makeBox(11.0, 24.0, 14.0, V(134.0, 80.0, 0.0))
-    mid_tie_boss_top = Part.makeBox(11.0, 24.0, 12.0, V(134.0, 80.0, 54.0))
+    # Full-height mid-tie backing columns on Right_Rail_Frame_R (Y=78..84 & Y=100..106, Z=0..100) framing the Y=92 dovetail sockets!
+    # Supports mid_tie_boss_top directly from the bed (Z=0) up to the top deck cross-rib (Z=100) — ZERO floating overhangs!
+    mid_tie_boss_bot = Part.makeBox(11.0, 28.0, 14.0, V(134.0, 78.0, 0.0))
+    mid_tie_boss_top = Part.makeBox(11.0, 28.0, 12.0, V(134.0, 78.0, 54.0))
+    mid_tie_post_f   = Part.makeBox(11.0,  6.0, 100.0, V(134.0, 78.0, 0.0))
+    mid_tie_post_r   = Part.makeBox(11.0,  6.0, 100.0, V(134.0, 100.0, 0.0))
     cradle_full = riser.fuse(left_wing).fuse(right_top).fuse(kp_pad_f).fuse(kp_pad_r).fuse(pier_f).fuse(pier_m).fuse(pier_r).fuse(tie_web)
     for br in braces:
         cradle_full = cradle_full.fuse(br)
-    cradle_full = cradle_full.fuse(mid_tie_boss_bot).fuse(mid_tie_boss_top)
+    cradle_full = cradle_full.fuse(mid_tie_boss_bot).fuse(mid_tie_boss_top).fuse(mid_tie_post_f).fuse(mid_tie_post_r)
 
     # Cut 16x REAL M4 Heat-Set Insert Bores (Ø5.6 x 8.5 mm — M3 & M4 hardware ONLY across entire machine!):
     # - 8x M4 inserts for 4x SK8 shaft supports (rx ± 16 mm @ Y=-108.5 & +145.5; use M4x14 bolts + M4 flat washers)
