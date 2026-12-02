@@ -602,9 +602,16 @@ def build_v6_assembly(save_path=None):
     riser_outer = Part.makeBox(135.0, 275.0, riser_h, V(-4.0, -4.0, 0.0))
     riser_inner = Part.makeBox(111.0, 251.0, riser_h - 10.0, V(8.0, 8.0, -1.0))
     riser = riser_outer.cut(riser_inner)
-    # Side airflow & cable windows (Z = 10..55 mm)
+    # Side airflow & cable windows (Z = 10..55 mm) + PLA-skeletonized top deck windows (eliminates 111 mm flat overhang!)
     riser = riser.cut(Part.makeBox(150.0, 175.0, 45.0, V(-10.0, 46.0, 10.0)))
     riser = riser.cut(Part.makeBox(84.0, 30.0, 45.0, V(21.5, -10.0, 10.0)))
+    # Open top-deck chimney windows between ChargeMaster foot pads & Joint-2 cross-beam (zero ceiling overhang + electronics cooling!)
+    riser = riser.cut(Part.makeBox(107.0, 102.0, 20.0, V(10.0,  36.0, 62.0)))   # Front bay window (Y=36..138, clears feet @ 22 & Joint2 @ 152!)
+    riser = riser.cut(Part.makeBox(107.0,  56.0, 20.0, V(10.0, 166.0, 62.0)))   # Rear bay window (Y=166..222, clears Joint2 @ 152 & feet @ 236!)
+    riser = riser.cut(Part.makeBox( 59.0,  24.0, 20.0, V(34.0,  10.0, 62.0)))   # Between front feet (clears funnel M4 wall Y=-4..8 & feet!)
+    riser = riser.cut(Part.makeBox( 55.0,  32.0, 20.0, V(36.0, 224.0, 62.0)))   # Between rear feet (clears rear header Y=256..271 & feet!)
+    # Front-left wall lightening window (Y=16..38, Z=12..52)
+    riser = riser.cut(Part.makeBox(20.0, 22.0, 40.0, V(-8.0, 16.0, 12.0)))
     # Full-height rear electronics drawer slot (Z = 0..60 mm -> clears 40 mm RPi+HAT by 20 mm!)
     riser = riser.cut(Part.makeBox(111.0, 30.0, 60.0, V(8.0, 250.0, -0.5)))
     # Top foot pockets & perimeter retaining lip at Z_CM = 78 mm
@@ -614,20 +621,63 @@ def build_v6_assembly(save_path=None):
     riser = riser.fuse(Part.makeBox(4.0, 260.0, 4.0, V(127.0, 6.0, Z_CM)))
     riser = riser.fuse(Part.makeBox(135.0, 4.0, 4.0, V(-4.0, 267.0, Z_CM)))
 
-    # Compact Left VHB Wing (Z = 0..78 mm, hollow cable channel inside)
+    # Compact Left VHB Wing (Z = 0..78 mm, hollow lightweight core below Z=56 -> preserves 22 mm solid deck for 4x M4 inserts!)
     left_wing = Part.makeBox(30.0, 52.0, riser_h, V(-34.0, 99.0, 0.0)).cut(
-        Part.makeBox(40.0, 30.0, 45.0, V(-38.0, 110.0, 10.0))
+        Part.makeBox(40.0, 34.0, 46.0, V(-38.0, 108.0, 9.0))
+    ).cut(
+        Part.makeBox(18.0, 34.0, 58.0, V(-28.0, 108.0, -1.0))
     )
 
-    # Raised Right Rail Desk Frame (Z = 0..112 mm -> puts Y_Carriage right at pan height for ultra-simple straight NEMA 14 drive!)
+    # Raised & Skeletonized Right Rail Desk Frame (Z = 0..112 mm -> hollow truss piers + open deck windows + 45° arch ribs!)
     # Strictly M4 Heat-Set Inserts ONLY (ZERO M5!): 12x M4 inserts for SK8/KP08 (w/ M4 washers) + 4x M4 inserts for NEMA 17 bracket!
     ROD_XL, ROD_XR, SCREW_X = 155.0, 199.0, 177.0
     right_top = Part.makeBox(88.0, 342.0, 12.0, V(134.0, -138.0, RAIL_Z - 12.0))   # X=134..222, Y=-138..204, Z=100..112
+    # Skeletonize right_top deck between M4 hardware zones (4 large open windows -> 14 mm side rails + 12 mm cross-ribs!)
+    for wy0, wlen in [(-94.0, 48.0), (-34.0, 38.0), (32.0, 46.0), (90.0, 41.0)]:
+        right_top = right_top.cut(Part.makeBox(60.0, wlen, 16.0, V(148.0, wy0, RAIL_Z - 14.0)))
     kp_pad_f  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0, -133.5, RAIL_Z))   # Y=-133.5..-117.5 (KP08 @ -125.5)
     kp_pad_r  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0,  154.5, RAIL_Z))   # Y=+154.5..+170.5 (KP08 @ +162.5)
-    pier_f    = Part.makeBox(56.0, 22.0, RAIL_Z - 12.0, V(138.0, -134.0, 0.0))
-    pier_m    = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 6.0, 0.0))
-    pier_r    = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 160.0, 0.0))
+
+    def _pointed_win_y(x0, x1, y0, ylen, z0, z_peak):
+        """Support-free 45°-peaked window extruded along +Y (zero flat ceiling overhang!)."""
+        xm = 0.5 * (x0 + x1)
+        shoulder = z_peak - 0.5 * (x1 - x0)
+        pts = [V(x0, y0, z0), V(x1, y0, z0), V(x1, y0, shoulder), V(xm, y0, z_peak), V(x0, y0, shoulder), V(x0, y0, z0)]
+        return Part.Face(Part.makePolygon(pts)).extrude(V(0, ylen, 0))
+
+    # Skeletonized Front & Rear Piers (hollow core + 45°-peaked truss windows; solid Z=0..12 base for Desk Skeleton clips!)
+    pier_f = Part.makeBox(56.0, 22.0, RAIL_Z - 12.0, V(138.0, -134.0, 0.0))
+    pier_f = pier_f.cut(Part.makeBox(38.0, 10.0, 94.0, V(147.0, -128.0, -1.0)))
+    pier_f = pier_f.cut(_pointed_win_y(148.0, 184.0, -138.0, 30.0, 14.0, 52.0))
+    pier_f = pier_f.cut(_pointed_win_y(148.0, 184.0, -138.0, 30.0, 56.0, 94.0))
+
+    # Skeletonized Middle Pier (preserves solid X=144..160 & 174..190 around Joint-3 dovetails @ X=152,182; center truss slot!)
+    pier_m = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 6.0, 0.0))
+    pier_m = pier_m.cut(_pointed_win_y(160.0, 174.0, 2.0, 32.0, 12.0, 92.0))
+
+    pier_r = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 160.0, 0.0))
+    pier_r = pier_r.cut(Part.makeBox(38.0, 12.0, 94.0, V(147.0, 166.0, -1.0)))
+    pier_r = pier_r.cut(_pointed_win_y(148.0, 184.0, 156.0, 32.0, 14.0, 52.0))
+    pier_r = pier_r.cut(_pointed_win_y(148.0, 184.0, 156.0, 32.0, 56.0, 94.0))
+
+    # Support-free 45° diagonal arch braces under right_top (turns 118-130 mm bridge spans into stiff self-supporting trusses!)
+    def _diag_strut_x(x0, w, y_lo, z_lo, y_hi, z_hi, t=8.0):
+        pts = [
+            V(x0, y_lo, z_lo), V(x0, y_lo, z_lo + t),
+            V(x0, y_hi, z_hi + 2.0), V(x0, y_hi, z_hi - t),
+            V(x0, y_lo, z_lo),
+        ]
+        return Part.Face(Part.makePolygon(pts)).extrude(V(w, 0, 0))
+
+    braces = []
+    for bx_s in (139.0, 188.0):
+        # Front span (pier_f Y=-112 -> mid-span Y=-53 -> pier_m Y=+6)
+        braces.append(_diag_strut_x(bx_s, 6.0, -112.0, 42.0, -56.0, 100.0))
+        braces.append(_diag_strut_x(bx_s, 6.0,    6.0, 42.0, -50.0, 100.0))
+        # Rear span (pier_m Y=+30 -> mid-span Y=+95 -> pier_r Y=+160)
+        braces.append(_diag_strut_x(bx_s, 6.0,   30.0, 38.0,  90.0, 100.0))
+        braces.append(_diag_strut_x(bx_s, 6.0,  160.0, 38.0, 100.0, 100.0))
+
     tie_web   = Part.makeBox(8.0, 184.0, 66.0, V(130.5, 0.0, 0.0)).cut(
         Part.makeBox(14.0, 120.0, 42.0, V(128.0, 32.0, 14.0))
     )
@@ -635,6 +685,8 @@ def build_v6_assembly(save_path=None):
     mid_tie_boss_bot = Part.makeBox(11.0, 24.0, 14.0, V(134.0, 80.0, 0.0))
     mid_tie_boss_top = Part.makeBox(11.0, 24.0, 12.0, V(134.0, 80.0, 54.0))
     cradle_full = riser.fuse(left_wing).fuse(right_top).fuse(kp_pad_f).fuse(kp_pad_r).fuse(pier_f).fuse(pier_m).fuse(pier_r).fuse(tie_web)
+    for br in braces:
+        cradle_full = cradle_full.fuse(br)
     cradle_full = cradle_full.fuse(mid_tie_boss_bot).fuse(mid_tie_boss_top)
 
     # Cut 16x REAL M4 Heat-Set Insert Bores (Ø5.6 x 8.5 mm — M3 & M4 hardware ONLY across entire machine!):
@@ -795,6 +847,9 @@ def build_v6_assembly(save_path=None):
         for ly_m4 in (104.0, 146.0):
             col_shp = col_shp.cut(Part.makeCylinder(2.2, 12.0, V(lx_m4, ly_m4, Z_CM - 1.0)))
             col_shp = col_shp.cut(Part.makeCylinder(4.0,  3.5, V(lx_m4, ly_m4, Z_CM + 5.5)))
+    #    - Skeletonize upper & lower non-motor back spine windows (clear of NEMA 17 M3 holes & rails -> saves PLA + zero overhangs!)
+    col_shp = col_shp.cut(Part.makeBox(14.0, 20.0, 28.0, V(-36.0, 115.0, 112.0)))
+    col_shp = col_shp.cut(Part.makeBox(14.0, 20.0, 30.0, V(-36.0, 115.0, 196.0)))
     add_part(grp_cov_fix, "Cover_Lifter_Column", "Cover Lifter Column (4x M4 Base, 4x M3 NEMA17, Captive Dovetail)",
              col_shp.removeSplitter(), COL_PRINT_ORG)
 
@@ -1145,12 +1200,17 @@ def build_v6_assembly(save_path=None):
     lyman_ins_65 = make_lyman_orange_insert(CX, DUMP_Y, FUN_BOT_Z, caliber="65cm")
     add_part(grp_fun, "Lyman_Insert_65CM", "Lyman .25/6.5mm Orange Anodized Insert (Owned)", lyman_ins_65, COL_LYMAN_ORG)
 
-    # Low-profile printed Funnel_Cradle_Arm bolting FLUSH to Riser_Cradle_Front (Y = -4.0 mm) via 4x M4 bolts + heat-set inserts!
-    # Wide 66 mm ear flange (X = CX ± 33.0, Y = -14.0..-4.0, Z = 55.0..77.5) puts all 4x M4 holes (X = CX ± 25, Z = 61.5 / 72.0)
-    # in open side ears with straight-on hex-key access & zero overlap with Riser_Cradle_Front!
+    # Low-profile skeletonized Funnel_Cradle_Arm bolting FLUSH to Riser_Cradle_Front (Y = -4.0 mm) via 4x M4 bolts + heat-set inserts!
+    # Wide 66 mm ear flange (X = CX ± 33.0, Y = -14.0..-4.0, Z = 55.0..77.5) + 45° support-free diagonal truss gusset under arm_neck!
     arm_base = Part.makeBox(66.0, 10.0, 22.5, V(CX - 33.0, -14.0, 55.0))
-    arm_neck = Part.makeBox(34.0, 44.0, 12.0, V(CX - 17.0, -54.0, 100.0))
-    arm_rise = Part.makeBox(34.0, 14.0, 57.0, V(CX - 17.0, -18.0, 55.0))
+    arm_neck = Part.makeBox(26.0, 44.0, 12.0, V(CX - 13.0, -54.0, 100.0))
+    arm_rise = Part.makeBox(26.0, 14.0, 57.0, V(CX - 13.0, -18.0, 55.0))
+    # 45° support-free diagonal truss gusset from arm_rise bottom (Y=-18, Z=55) up to arm_neck (Y=-54, Z=100) — eliminates flat overhang!
+    gus_pts = [V(CX - 13.0, -18.0, 55.0), V(CX - 13.0, -18.0, 102.0), V(CX - 13.0, -54.0, 102.0), V(CX - 13.0, -54.0, 99.0), V(CX - 13.0, -18.0, 55.0)]
+    arm_gus = Part.Face(Part.makePolygon(gus_pts)).extrude(V(26.0, 0, 0))
+    # Triangular lightening pocket inside the 45° gusset (leaves stiff 6.5 mm diagonal truss chords!)
+    tri_cut_pts = [V(CX - 16.0, -24.0, 72.0), V(CX - 16.0, -24.0, 94.0), V(CX - 16.0, -42.0, 94.0), V(CX - 16.0, -24.0, 72.0)]
+    arm_gus = arm_gus.cut(Part.Face(Part.makePolygon(tri_cut_pts)).extrude(V(32.0, 0, 0)))
     # Conical saddle ring hugging the Lyman funnel cone at Z = 100..112 mm!
     ring_out = Part.makeCylinder(24.0, 12.0, V(CX, DUMP_Y, 100.0))
     # Cut exact tapered cone clearance matching Lyman funnel cone (Z=96.5 R=10.3 -> Z=141.5 R=29.4 -> slope=0.4244)
@@ -1158,10 +1218,10 @@ def build_v6_assembly(save_path=None):
     r_cone_112 = 10.3 + 0.4244 * (112.0 - 96.5) + 0.35
     ring_in = Part.makeCone(r_cone_100, r_cone_112, 12.4, V(CX, DUMP_Y, 99.8))
     # Anti-rotation pocket cradle right under the Lyman +Y handle tab (tab bottom Z = 131.5 mm)
-    tab_saddle = Part.makeBox(30.0, 24.0, 24.0, V(CX - 15.0, DUMP_Y + 26.0, 110.0)).cut(
+    tab_saddle = Part.makeBox(26.0, 24.0, 24.0, V(CX - 13.0, DUMP_Y + 26.0, 110.0)).cut(
         Part.makeBox(22.8, 30.0, 14.0, V(CX - 11.4, DUMP_Y + 22.0, 130.0))
     )
-    fun_arm = arm_base.fuse(arm_rise).fuse(arm_neck).fuse(ring_out).fuse(tab_saddle).cut(ring_in).cut(
+    fun_arm = arm_base.fuse(arm_rise).fuse(arm_neck).fuse(arm_gus).fuse(ring_out).fuse(tab_saddle).cut(ring_in).cut(
         Part.makeCone(10.6, 29.8, 46.0, V(CX, DUMP_Y, 96.2))
     )
     # Cut 4x REAL M4 mounting through-holes (Ø4.4 mm) + front SHCS counterbores (Ø8.0 x 2.5 mm) matching Riser_Cradle_Front inserts!
@@ -1286,16 +1346,40 @@ def build_v6_assembly(save_path=None):
     add_part(grp_car_fix, "Carousel_Hall_Sensor", "HiLetgo 3144E PCB (B01NBE2XIR, M3 Slotted Mount)", hall_pcb, (0.08, 0.36, 0.72))
     add_part(grp_car_fix, "Carousel_Hall_IC_And_Pins", "3144E TO-92 Sensor Tip (1.2 mm under Magnet) + LM393/Pins", hall_comp, COL_STEPPER_BLK)
 
-    # 06b. Closed-Bottom Direct-Drive Dual-Caliber Wheels (Brass Rides ON Wheel -> ZERO Friction!)
+    # 06b. Skeletonized 6-Spoke Closed-Bottom Direct-Drive Dual-Caliber Wheels (-50% PLA & Rotational Inertia!)
     def build_carousel_wheel_solid(pocket_r, floor_hole_r):
         w_z0 = DECK_Z + 0.4        # 23.4 mm (0.4 mm air gap above Z=23.0 housing top!)
         floor_t = 1.6              # Solid 1.6 mm bottom floor -> brass rests at Z = 25.0 mm (+2.23 mm under funnel!)
         w_h = P["Carousel_Wheel_H"]  # 26.0 mm (Z = 23.4..49.4 mm)
         w = Part.makeCylinder(P["Carousel_OD"] / 2.0, w_h, V(CAR_X, CAR_Y, w_z0))
-        # Lightweight open middle trough (leaves solid Ø36 mm center drive hub & thick outer pocket rim!)
-        ring_cut = Part.makeCylinder(41.0, w_h - 4.0, V(CAR_X, CAR_Y, w_z0 + 4.0)).cut(
+        # Skeletonized open-spoke center: scoop upper trough (R=15..46 mm, Z=+4..+26) + 6 full through-sector windows!
+        # Spoke #0 is aligned directly through (MAG_X, MAG_Y) so the Ø4.3x2.2 magnet pocket sits in 100% solid PLA!
+        ring_cut = Part.makeCylinder(46.0, w_h - 4.0, V(CAR_X, CAR_Y, w_z0 + 4.0)).cut(
                    Part.makeCylinder(15.0, w_h, V(CAR_X, CAR_Y, w_z0 + 3.0)))
         w = w.cut(ring_cut)
+        mag_ang = math.atan2(MAG_Y - CAR_Y, MAG_X - CAR_X)
+        # Cut 6 sector through-windows between the 6 radial spokes (R=17.5..44.5 mm, Z=full depth -> leaves 6x 8 mm stiff spokes!)
+        sector_ring = Part.makeCylinder(44.5, w_h + 2.0, V(CAR_X, CAR_Y, w_z0 - 1.0)).cut(
+                      Part.makeCylinder(17.5, w_h + 4.0, V(CAR_X, CAR_Y, w_z0 - 2.0)))
+        spoke_keep = []
+        for s_i in range(6):
+            sa = mag_ang + s_i * (math.pi / 3.0)
+            ux, uy = math.cos(sa), math.sin(sa)
+            tx, ty = -uy, ux
+            # 9.0 mm wide spoke (11.0 mm on magnet spoke #0!)
+            hw_s = 5.5 if s_i == 0 else 4.2
+            s_pts = [
+                V(CAR_X + 14.0*ux - hw_s*tx, CAR_Y + 14.0*uy - hw_s*ty, w_z0 - 2.0),
+                V(CAR_X + 47.0*ux - hw_s*tx, CAR_Y + 47.0*uy - hw_s*ty, w_z0 - 2.0),
+                V(CAR_X + 47.0*ux + hw_s*tx, CAR_Y + 47.0*uy + hw_s*ty, w_z0 - 2.0),
+                V(CAR_X + 14.0*ux + hw_s*tx, CAR_Y + 14.0*uy + hw_s*ty, w_z0 - 2.0),
+                V(CAR_X + 14.0*ux - hw_s*tx, CAR_Y + 14.0*uy - hw_s*ty, w_z0 - 2.0),
+            ]
+            spoke_keep.append(Part.Face(Part.makePolygon(s_pts)).extrude(V(0, 0, w_h + 4.0)))
+        # Keep local Ø12 mm boss around magnet pocket & M3 nut access on +X!
+        spoke_keep.append(Part.makeCylinder(6.0, w_h + 4.0, V(MAG_X, MAG_Y, w_z0 - 2.0)))
+        win_cuts = sector_ring.cut(Part.makeCompound(spoke_keep))
+        w = w.cut(win_cuts)
         # Positive-drive D-shaft hub bore matching YEJMKJ NEMA 14 Ø5.0 mm (4.5 mm D-cut) steel shaft!
         # Bore Ø5.2 mm flattened at +X = CAR_X + 2.15 mm, 12.0 mm engagement (Z = 23.4..35.4 mm)
         d_bore = Part.makeCylinder(2.60, 14.0, V(CAR_X, CAR_Y, w_z0 - 1.0)).cut(
@@ -1434,25 +1518,38 @@ def build_v6_assembly(save_path=None):
     TRAY_Z0 = 0.0
     TRAY_X0, TRAY_W = 9.5, 108.0
     TRAY_Y0, TRAY_L = 10.0, 242.0
-    tray_base = Part.makeBox(TRAY_W, TRAY_L, 4.0, V(TRAY_X0, TRAY_Y0, TRAY_Z0))
+    tray_base = Part.makeBox(TRAY_W, TRAY_L, 3.0, V(TRAY_X0, TRAY_Y0, TRAY_Z0))
     tray_l = Part.makeBox(3.5, TRAY_L, 12.0, V(TRAY_X0, TRAY_Y0, TRAY_Z0))
     tray_r = Part.makeBox(3.5, TRAY_L, 12.0, V(TRAY_X0 + TRAY_W - 3.5, TRAY_Y0, TRAY_Z0))
     tray_pull = Part.makeBox(44.0, 8.0, 12.0, V(CX - 22.0, TRAY_Y0 + TRAY_L, TRAY_Z0))
     tray = tray_base.fuse(tray_l).fuse(tray_r).fuse(tray_pull)
+    # Skeletonize Electronics_Tray floor w/ large ventilation slots (strictly clear of all 9x SKR & RPi standoffs!)
+    tray_slots = [
+        # Under SKR Mini E3 V3.0 (standoffs at Y=24, 68, 119.75 -> open slots at Y=34..58 & Y=78..110!)
+        Part.makeBox(76.0, 24.0, 8.0, V(TRAY_X0 + 16.0,  34.0, -2.0)),
+        Part.makeBox(76.0, 32.0, 8.0, V(TRAY_X0 + 16.0,  78.0, -2.0)),
+        # Mid-tray open cable bay (Y=128..150)
+        Part.makeBox(80.0, 22.0, 8.0, V(TRAY_X0 + 14.0, 128.0, -2.0)),
+        # Under Raspberry Pi (standoffs at Y=158.5 & 216.5 -> big open vent Y=168..207!)
+        Part.makeBox(76.0, 39.0, 8.0, V(TRAY_X0 + 16.0, 168.0, -2.0)),
+        # Rear tray lightening slot (Y=225..244)
+        Part.makeBox(76.0, 19.0, 8.0, V(TRAY_X0 + 16.0, 225.0, -2.0)),
+    ]
+    tray = tray.cut(Part.makeCompound(tray_slots))
 
     SKR_X0, SKR_Y0, SKR_Z0 = 28.0, 20.0, TRAY_Z0 + 9.0
     for hx, hy in [(2.75, 4.0), (2.75, 99.75), (49.75, 4.0), (54.75, 99.75), (66.75, 48.0)]:
-        boss = Part.makeCylinder(3.2, 5.0, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 4.0))
+        boss = Part.makeCylinder(3.2, 6.0, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 3.0))
         hole = Part.makeCylinder(1.3, 8.0, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 2.0))
         tray = tray.fuse(boss).cut(hole)
 
     PI_X0, PI_Y0, PI_Z0 = 35.5, 155.0, TRAY_Z0 + 9.0
     for px, py in [(3.5, 3.5), (52.5, 3.5), (3.5, 61.5), (52.5, 61.5)]:
-        boss = Part.makeCylinder(3.0, 5.0, V(PI_X0 + px, PI_Y0 + py, TRAY_Z0 + 4.0))
+        boss = Part.makeCylinder(3.0, 6.0, V(PI_X0 + px, PI_Y0 + py, TRAY_Z0 + 3.0))
         hole = Part.makeCylinder(1.05, 8.0, V(PI_X0 + px, PI_Y0 + py, TRAY_Z0 + 2.0))
         tray = tray.fuse(boss).cut(hole)
 
-    add_part(grp_elec, "Electronics_Tray", "Desk Slide-Out Electronics Tray (108x242, SKR+RPi)", tray.removeSplitter(), COL_PRINT_SLATE)
+    add_part(grp_elec, "Electronics_Tray", "Skeletonized Slide-Out Electronics Tray (108x242, SKR+RPi)", tray.removeSplitter(), COL_PRINT_SLATE)
 
     skr_pcb = Part.makeBox(70.25, 103.75, 1.6, V(SKR_X0, SKR_Y0, SKR_Z0))
     add_part(grp_elec, "SKR_Mini_E3_PCB", "BTT SKR Mini E3 V3.0 (103.75x70.25)", skr_pcb, COL_PCB_BLACK)
