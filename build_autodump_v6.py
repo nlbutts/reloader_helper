@@ -45,9 +45,9 @@ V6_PARAMS = {
     "Skeleton_H":           6.0,    # Thin 6 mm desk alignment skeleton (NO solid base slab!)
     "CM_Elevation_Z":      78.0,    # Ultra-low ChargeMaster Link cradle (was 145 mm -> -67 mm!)
     "Center_X":            63.5,
-    "Pick_Center_Y":      121.0,
-    "Dump_Center_Y":      -72.0,    # 193 mm stroke fits uncut B0BK4JMM2K 300 mm rods cleanly
-    "Y_Travel":           193.0,
+    "Pick_Center_Y":      115.0,    # Ruler-measured front edge to ChargeMaster platen center (~4.53 in!)
+    "Dump_Center_Y":      -72.0,    # 187 mm stroke fits uncut B0BK4JMM2K 300 mm rods cleanly
+    "Y_Travel":           187.0,
     # Compact VHB Cover Lifter (Real m=1.5 14T Involute Pinion + 20T Rack + Captive Dovetail + 4x M4 Base Bolts!)
     "Cover_Lift_Stroke":   60.0,    # Clears lifted pan + fork by >19 mm (column 158 mm long, prints flat 100% support-free!)
     "Cover_Column_H":     158.0,
@@ -515,8 +515,9 @@ def build_v6_assembly(save_path=None):
     cm_doc = cm_mod.build_model(save_path=None)
 
     grp_cm = doc.addObject("App::Part", "Stock_ChargeMaster")
-    grp_cm.Label = "00 Stock RCBS ChargeMaster Link (Elevated Z=92 mm)"
-    grp_cm.Placement = App.Placement(V(0, 0, Z_CM), App.Rotation())
+    grp_cm.Label = "00 Stock RCBS ChargeMaster Link (Ruler-Verified, Elevated Z=78 mm)"
+    CM_X_OFF = CX - cm_mod.PARAMS["Center_X"]  # -0.5 mm centers 128.0 mm unit on CX = 63.5!
+    grp_cm.Placement = App.Placement(V(CM_X_OFF, 0, Z_CM), App.Rotation())
     root.addObject(grp_cm)
 
     draft_cover_shape = None
@@ -528,9 +529,11 @@ def build_v6_assembly(save_path=None):
         tr = o.ViewObject.Transparency if (HAS_GUI and o.ViewObject) else 0
         if o.Name == "Draft_Cover":
             draft_cover_shape = o.Shape.copy()
+            draft_cover_shape.translate(V(CM_X_OFF, 0, 0))
             continue
         if o.Name == "Powder_Pan":
             pan_shape = o.Shape.copy()
+            pan_shape.translate(V(CM_X_OFF, 0, 0))
             add_part(grp_cm, "CM_Powder_Pan_OnScale", "RCBS Stainless Pan (On Scale)", o.Shape.copy(), col, tr)
             continue
         add_part(grp_cm, f"CM_{o.Name}", o.Label, o.Shape.copy(), col, tr)
@@ -605,21 +608,25 @@ def build_v6_assembly(save_path=None):
     # Side airflow & cable windows (Z = 10..55 mm) + PLA-skeletonized top deck windows (eliminates 111 mm flat overhang!)
     riser = riser.cut(Part.makeBox(150.0, 175.0, 45.0, V(-10.0, 46.0, 10.0)))
     riser = riser.cut(Part.makeBox(84.0, 30.0, 45.0, V(21.5, -10.0, 10.0)))
-    # Open top-deck chimney windows between ChargeMaster foot pads & Joint-2 cross-beam (zero ceiling overhang + electronics cooling!)
-    riser = riser.cut(Part.makeBox(107.0, 102.0, 20.0, V(10.0,  36.0, 62.0)))   # Front bay window (Y=36..138, clears feet @ 22 & Joint2 @ 152!)
-    riser = riser.cut(Part.makeBox(107.0,  56.0, 20.0, V(10.0, 166.0, 62.0)))   # Rear bay window (Y=166..222, clears Joint2 @ 152 & feet @ 236!)
-    riser = riser.cut(Part.makeBox( 59.0,  24.0, 20.0, V(34.0,  10.0, 62.0)))   # Between front feet (clears funnel M4 wall Y=-4..8 & feet!)
-    riser = riser.cut(Part.makeBox( 55.0,  32.0, 20.0, V(36.0, 224.0, 62.0)))   # Between rear feet (clears rear header Y=256..271 & feet!)
+    # Open top-deck chimney windows between ruler-measured 200x106 mm foot pads & Joint-2 cross-beam!
+    riser = riser.cut(Part.makeBox(107.0,  92.0, 20.0, V(10.0,  46.0, 62.0)))   # Front bay window (Y=46..138, clears feet @ 30 & Joint2 @ 152!)
+    riser = riser.cut(Part.makeBox(107.0,  48.0, 20.0, V(10.0, 166.0, 62.0)))   # Rear bay window (Y=166..214, clears Joint2 @ 152 & feet @ 230!)
+    riser = riser.cut(Part.makeBox( 69.0,  36.0, 20.0, V(29.0,  10.0, 62.0)))   # Between front feet (X=29..98, clears feet @ 10.5 & 116.5!)
+    riser = riser.cut(Part.makeBox( 69.0,  42.0, 20.0, V(29.0, 214.0, 62.0)))   # Between rear feet (X=29..98, clears rear lip @ 259.5!)
     # Front-left wall lightening window (Y=16..38, Z=12..52)
     riser = riser.cut(Part.makeBox(20.0, 22.0, 40.0, V(-8.0, 16.0, 12.0)))
     # Full-height rear electronics drawer slot (Z = 0..60 mm -> clears 40 mm RPi+HAT by 20 mm!)
     riser = riser.cut(Part.makeBox(111.0, 30.0, 60.0, V(8.0, 250.0, -0.5)))
-    # Top foot pockets & perimeter retaining lip at Z_CM = 78 mm
-    for fx, fy in [(18.0, 22.0), (109.0, 22.0), (20.0, 236.0), (107.0, 236.0)]:
-        riser = riser.cut(Part.makeCylinder(11.0, 4.5, V(fx, fy, Z_CM - 3.5)))
-    riser = riser.fuse(Part.makeBox(4.0, 260.0, 4.0, V(-4.0, 6.0, Z_CM)))
-    riser = riser.fuse(Part.makeBox(4.0, 260.0, 4.0, V(127.0, 6.0, Z_CM)))
-    riser = riser.fuse(Part.makeBox(135.0, 4.0, 4.0, V(-4.0, 267.0, Z_CM)))
+    # Perimeter retaining lips (2.5 mm thick -> 130.0 mm inner gap for 128.0 mm ChargeMaster; rear stop @ Y=259.5 for 258 mm base!)
+    riser = riser.fuse(Part.makeBox(2.5, 258.0, 4.0, V(-4.0, 6.0, Z_CM)))
+    riser = riser.fuse(Part.makeBox(2.5, 258.0, 4.0, V(128.5, 6.0, Z_CM)))
+    riser = riser.fuse(Part.makeBox(135.0, 4.0, 4.0, V(-4.0, 259.5, Z_CM)))
+    # Exact ruler-measured 200.0 x 106.0 mm raised foot-locating rings (Ø22 mm ID / Ø27 mm OD, Z=78..81.5)
+    # Feet sit DEAD ON Z = 78.0 mm so Platen_Top_Z = 78.0 + 64.0 = 142.0 mm with ZERO vertical drop error!
+    for fx, fy in [(CX - 53.0, 30.0), (CX + 53.0, 30.0), (CX - 53.0, 230.0), (CX + 53.0, 230.0)]:
+        ring = Part.makeCylinder(13.5, 3.5, V(fx, fy, Z_CM)).cut(Part.makeCylinder(11.0, 5.0, V(fx, fy, Z_CM - 0.5)))
+        riser = riser.fuse(ring)
+        riser = riser.cut(Part.makeCylinder(11.0, 5.0, V(fx, fy, Z_CM + 0.05)))
 
     # Compact Left VHB Wing (Z = 0..78 mm, hollow lightweight core below Z=56 -> preserves 22 mm solid deck for 4x M4 inserts!)
     left_wing = Part.makeBox(30.0, 52.0, riser_h, V(-34.0, 99.0, 0.0)).cut(
@@ -1667,7 +1674,7 @@ def build_v6_assembly(save_path=None):
     return doc
 
 
-def apply_v6_state(doc, cov_z=0.0, y_off=-193.0, z_lift=0.0, dump_deg=0.0,
+def apply_v6_state(doc, cov_z=0.0, y_off=-187.0, z_lift=0.0, dump_deg=0.0,
                    carry=False, car_deg=0.0, case_lift=0.0, active_case_idx=0,
                    btn_press=0.0):
     P = V6_PARAMS

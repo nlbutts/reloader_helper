@@ -24,27 +24,30 @@ except Exception:
 # Parametric Dimensions (mm) - RCBS ChargeMaster Link (Model 98944)
 # =============================================================================
 PARAMS = {
-    "Unit_Width":        127.0,   # 5.0 in body width (excl. quick-drain knob)
-    "Unit_Depth":        267.0,   # 10.5 in front-to-back depth
-    "Unit_Height":       279.0,   # 11.0 in overall height to top of hopper cap
-    "Center_X":           63.5,   # Centerline X
+    "Unit_Width":        128.0,   # Ruler-measured body width (~5.04 in, excl. quick-drain knob)
+    "Unit_Depth":        258.0,   # Ruler-measured base depth (30 front + 200 feet + 28 rear drum)
+    "Unit_Height":       279.0,   # Overall height to top of hopper cap
+    "Center_X":           64.0,   # Centerline X
     "Foot_Height":         7.0,   # Adjustable leveling feet height
+    "Foot_Spacing_X":    106.0,   # Ruler-measured left-to-right foot center spacing
+    "Foot_Spacing_Y":    200.0,   # Ruler-measured front-to-back foot center spacing
+    "Foot_Front_Y":       30.0,   # Ruler-measured front nose to front foot center
     "Seam_Z":             25.0,   # Lower/upper housing parting seam Z
     "Front_Nose_Z":       34.0,   # Front edge top height
     "Deck_Z":             52.0,   # Flat platen deck height
-    "Console_End_Y":      78.0,   # End of sloped touchscreen console
-    "Tower_Front_Y":     158.0,   # Front face of rear dispenser tower
+    "Console_End_Y":      74.0,   # End of sloped touchscreen console
+    "Tower_Front_Y":     152.0,   # Front face of rear dispenser tower
     "Tower_Top_Z":       145.0,   # Top surface of rear tower
-    "Hopper_Center_Y":   214.0,   # Hopper axis Y
+    "Hopper_Center_Y":   206.0,   # Hopper axis Y
     "Hopper_OD":          80.0,   # Clear hopper tube OD
     "Hopper_ID":          75.0,   # Clear hopper tube ID
     "Hopper_Base_Z":     138.0,   # Hopper seated depth in collar
     "Hopper_Top_Z":      266.0,   # Clear tube top Z
     "Cap_OD":             86.0,   # Green hopper cap OD
     "Cap_Height":         18.0,   # Green hopper cap height (top at Z = 279)
-    "Platen_Center_Y":   121.0,   # Scale platen & pan axis Y
-    "Platen_OD":          53.5,   # Sealed platen diameter (~2.1 in)
-    "Platen_Top_Z":       64.0,   # Platen top weighing surface Z
+    "Platen_Center_Y":   115.0,   # Ruler-measured front edge to platen center (~4.53 in!)
+    "Platen_OD":          52.5,   # Ruler-measured sealed platen diameter
+    "Platen_Top_Z":       64.0,   # Ruler-measured bench to platen top surface (64.0 mm exact!)
     "Pan_Base_OD":        35.0,   # Powder pan flat base OD (ruler-measured: 34.7 mm)
     "Pan_Bowl_Rim_OD":    49.4,   # Powder pan circular bowl rim OD (ruler-measured: 49.4 mm)
     "Pan_Rim_Z":          81.5,   # Powder pan rim Z (64.0 + 17.5 mm pan height)
@@ -53,12 +56,12 @@ PARAMS = {
     "Pan_Tab_Width":      25.5,   # Front thumb tab width (ruler-measured: 25.5 mm)
     "Tube_OD":            12.4,   # Metal dispense tube OD
     "Tube_ID":             9.0,   # Metal dispense tube ID
-    "Tube_Tip_Y":        128.0,   # Dispense tube mouth Y
-    "Tube_Tip_Z":         96.0,   # Dispense tube mouth Z (~9.3 mm above pan rim, matches studio photos)
-    "Drain_Knob_Y":      224.0,   # Right-side quick-drain knob Y
+    "Tube_Tip_Y":        122.0,   # Dispense tube mouth Y
+    "Tube_Tip_Z":         99.2,   # Ruler-measured bottom of tube = 93.0 mm (+ 6.2 radius = 99.2 mm center!)
+    "Drain_Knob_Y":      216.0,   # Right-side quick-drain knob Y
     "Drain_Knob_Z":       60.0,   # Right-side quick-drain knob Z
     "Drain_Knob_OD":      32.0,   # Knurled quick-drain cap OD
-    "Draft_Cover_Top_Z": 125.0,   # Clear curved draft cover top Z
+    "Draft_Cover_Top_Z": 116.0,   # Ruler-measured bench to top of clear curved draft cover (116.0 mm!)
 }
 
 V = App.Vector
@@ -288,9 +291,12 @@ def build_model(save_path=None):
 
     add_part(grp_chassis, "Chassis_Body", "Main Polymer Chassis", chassis, COL_RCBS_GREEN)
 
-    # 4x Adjustable knurled rubber/plastic feet
+    # 4x Adjustable knurled rubber/plastic feet (exact measured 200.0 x 106.0 mm spacing, front feet @ Y=30.0 mm!)
     feet_shapes = []
-    for fx, fy in [(18.0, 22.0), (W - 18.0, 22.0), (20.0, 236.0), (W - 20.0, 236.0)]:
+    f_dx = P["Foot_Spacing_X"] / 2.0   # 53.0 mm
+    f_y0 = P["Foot_Front_Y"]           # 30.0 mm
+    f_y1 = f_y0 + P["Foot_Spacing_Y"]  # 230.0 mm
+    for fx, fy in [(CX - f_dx, f_y0), (CX + f_dx, f_y0), (CX - f_dx, f_y1), (CX + f_dx, f_y1)]:
         foot = Part.makeCylinder(9.5, FOOT_H + 1.0, V(fx, fy, 0.0))
         for k in range(16):
             a = k * 2.0 * math.pi / 16.0
@@ -476,9 +482,9 @@ def build_model(save_path=None):
     grp_shield.Label = "06 Removable Clear Draft Cover"
     root.addObject(grp_shield)
 
-    # Seated cleanly on flat platen deck (front-most point at Y = 81 mm > CONSOLE_Y1 = 78 mm)
-    sh_x0, sh_x1 = 15.0, W - 15.0
-    sh_y0, sh_y1 = 91.0, TOWER_Y0 + 3.0
+    # Seated cleanly on flat platen deck (centered around measured Platen_Center_Y = 115.0 mm, top Z = 116.0 mm!)
+    sh_x0, sh_x1 = 15.5, W - 15.5
+    sh_y0, sh_y1 = 85.0, TOWER_Y0 + 3.0
     sh_z0, sh_z1 = DECK_Z + 0.1, P["Draft_Cover_Top_Z"]
     sh_t = 2.2
 

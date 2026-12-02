@@ -19,7 +19,7 @@ import FreeCADGui as Gui
 
 V = App.Vector
 
-Y_TRAVEL = 193.0
+Y_TRAVEL = 187.0
 COVER_STROKE = 60.0
 LIFT_PICKUP = 5.5    # Clears platen (+5.5 mm) AND stays +5.68 mm below CM_Dispense_Tube!
 LIFT_DUMP = 14.0     # Full 7.0 mm MG995 cam lift clears Lyman aluminum funnel 0..170°!
