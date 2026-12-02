@@ -1,4 +1,4 @@
-"""Export all 26 bed-ready Bambu P1S STL files for Auto-Dump V6 (Ultra-Low-Profile Desk-Skeleton).
+"""Export all 23 bed-ready Bambu P1S STL files for Auto-Dump V6 (Ultra-Low-Profile Desk-Skeleton).
 
 Run with FreeCAD:
     freecadcmd export_v6_stls.py
@@ -72,6 +72,11 @@ def export_all_v6_stls(doc=None, out_dir=None):
             raise KeyError(f"Missing object '{name}' in {doc.Name}")
         return obj.Shape.copy()
 
+    def raw_local(name):
+        s = raw(name)
+        s.Placement = App.Placement()
+        return s
+
     parts = [
         # 1. Lightweight 6 mm Desk Alignment Skeleton (NO giant base slabs!)
         ("01_Desk_Skeleton_Front.stl",                   reorigin_flat(raw("Desk_Skeleton_Front"))),
@@ -95,17 +100,15 @@ def export_all_v6_stls(doc=None, out_dir=None):
         ("16_Lift_Cam_425_MG90S.stl",                    make_mg90s_cam(4.25)),
         # 5. Quick-Lift Cradle Arm for Real Lyman Machined Aluminum Funnel!
         ("17_Lyman_Funnel_Cradle_Arm.stl",               reorigin_flat(raw("Funnel_Cradle_Arm"))),
-        # 6. Desk-Level Dual-Caliber 12-Station Carousel & Universal Ø9.0 mm Elevator
-        ("18_Carousel_Slide_Housing.stl",                reorigin_flat(raw("Carousel_Slide_Housing"))),
-        ("19_Carousel_Gear_12T.stl",                     reorigin_flat(raw("Carousel_Gear_12T"))),
-        ("20_Carousel_Gear_48T_Shaft.stl",               reorigin_flat(raw("Carousel_Gear_48T"))),
-        ("21_Carousel_Wheel_65Creedmoor.stl",            reorigin_flat(raw("Carousel_Wheel"))),
-        ("22_Carousel_Wheel_223Rem.stl",                 reorigin_flat(raw("Carousel_Wheel_223Rem"))),
-        ("23_Carousel_223_Adapter_Sleeve_Print12x.stl",  reorigin_flat(raw("Carousel_223_Adapter_Sleeve"))),
-        ("24_Elevator_Plunger_Universal_9mm.stl",        reorigin_flat(raw("Elevator_Plunger"))),
-        ("25_Elevator_Cam_7mm_MG90S.stl",                make_mg90s_cam(7.00)),
-        # 7. Operator Pod (Ø12.2 mm STARELO B09BKW2QDR + Ø22.2 mm Red E-Stop)
-        ("26_Control_Pod_B09BKW2QDR.stl",                reorigin_flat(raw("Control_Pod_Body"))),
+        # 6. Desk-Level Direct-Drive Dual-Caliber Carousel (ZERO GEARS! Real Bolt Holes!)
+        #    Slide Housing flipped 180° (flat Z=22 face on bed) -> 100% support-free printing!
+        ("18_Carousel_Slide_Housing.stl",                reorigin_flat(raw("Carousel_Slide_Housing"), V(1, 0, 0), 180.0)),
+        ("19_Carousel_Wheel_65Creedmoor.stl",            reorigin_flat(raw("Carousel_Wheel"))),
+        ("20_Carousel_Wheel_223Rem.stl",                 reorigin_flat(raw("Carousel_Wheel_223Rem"))),
+        ("21_Elevator_Plunger_Slotted_72mm.stl",         reorigin_flat(raw("Elevator_Plunger"))),
+        ("22_Elevator_Cam_65mm_MG90S.stl",               reorigin_flat(raw_local("Elevator_Cam"), V(1, 0, 0), 90.0)),
+        # 7. Compact Single-Switch Enable/Disable Pod (Ø12.2 mm STARELO B09BKW2QDR)
+        ("23_Control_Pod_B09BKW2QDR.stl",                reorigin_flat(raw("Control_Pod_Body"))),
     ]
 
     print(f"Exporting {len(parts)} bed-ready Bambu P1S V6 STLs to {out_dir} ...")

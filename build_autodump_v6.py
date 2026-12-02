@@ -65,17 +65,18 @@ V6_PARAMS = {
     "Lyman_Insert_OD":     22.9,    # Knurled orange anodized `.25/6.5mm` & `.22` insert OD
     "Lyman_Insert_H":       7.5,    # Protrusion below aluminum stem -> total 65.5 mm
     "Funnel_Bottom_Z":     76.0,    # Bottom face of orange insert (top mouth = 76.0 + 65.5 = 141.5 mm!)
-    # Desk-level Dual-Caliber 12-Station Rotary Carousel (sits directly on desk Z=0..24 mm!)
-    "Carousel_Deck_Z":     24.0,    # Saved 10 mm vs V5!
+    # Desk-level Direct-Drive Dual-Caliber 12-Station Rotary Carousel (ZERO GEARS! Real Mounting Holes!)
+    "Carousel_Deck_Z":     22.0,    # Top of housing at Z=22.0 mm; wheel floor Z=22.4..24.4 -> brass at Z=24.4!
+    "Carousel_Brass_Z":    24.4,    # Brass base rests ON the rotating wheel floor (ZERO sliding friction!)
     "Carousel_Center_X":   63.5,
     "Carousel_Center_Y": -130.0,
     "Carousel_Radius":     58.0,    # Station 0 directly under Dump_Center_Y = -72.0!
     "Carousel_Stations":     12,
     "Carousel_OD":        138.0,
-    "Carousel_Wheel_H":    26.0,
-    "Plunger_OD":           9.0,    # Universal Ø9.0 mm plunger fits BOTH 6.5 CM (Ø12.6) & .223 (Ø10.2)!
-    "Case_Lift_65CM":       9.0,    # Raises 6.5 CM (72.77 -> 81.77 mm) = 5.8 mm inside .25/6.5mm insert!
-    "Case_Lift_223":       13.0,    # Raises .223  (68.70 -> 81.70 mm) = 5.7 mm inside .22 insert!
+    "Carousel_Wheel_H":    26.0,    # Z = 22.4 .. 48.4 mm (incl. 2.0 mm integral bottom floor)
+    "Plunger_OD":           7.2,    # Universal Ø7.2 mm plunger fits BOTH Ø9.8 (6.5CM) & Ø8.0 (.223) floor holes!
+    "Case_Lift_65CM":       8.6,    # Raises 6.5 CM (73.17 -> 81.77 mm) = 5.8 mm inside .25/6.5mm Lyman insert!
+    "Case_Lift_223":       12.6,    # Raises .223  (69.10 -> 81.70 mm) = 5.7 mm inside .22 Lyman insert!
     # Front-Left Compact Enable/Disable Pod (ONLY STARELO B09BKW2QDR 12 mm Blue-LED Switch; NO E-Stop!)
     "Start_Btn_X":        -20.0,
     "Start_Btn_Y":       -176.0,
@@ -119,9 +120,11 @@ def _load_cm_module():
 
 
 def make_mg90s_shape(pos, rot_deg=(0, 0, 0)):
-    """Exact MG90S micro metal-gear servo: 22.8 x 12.2 x 28.5 mm body, 32.2 mm ears, shaft at top."""
+    """Exact MG90S micro metal-gear servo: 22.8x12.2x22.5 body, 32.2 mm ears (2x Ø2.2 holes @ 27.5 mm)."""
     body = Part.makeBox(22.8, 12.2, 22.5, V(-11.4, -6.1, 0.0))
     ears = Part.makeBox(32.2, 12.2, 2.5, V(-16.1, -6.1, 16.0))
+    ears = ears.cut(Part.makeCylinder(1.1, 4.0, V(-13.75, 0.0, 15.2)))
+    ears = ears.cut(Part.makeCylinder(1.1, 4.0, V(+13.75, 0.0, 15.2)))
     gear_cap = Part.makeCylinder(5.8, 4.0, V(-5.4, 0.0, 22.5))
     shaft = Part.makeCylinder(2.4, 4.0, V(-5.4, 0.0, 26.5))
     shp = body.fuse(ears).fuse(gear_cap).fuse(shaft).removeSplitter()
@@ -149,6 +152,8 @@ def make_nema14_round_shape(face_center, shaft_dir, ear_angle_deg=0.0, body_len=
     ears = ears.cut(Part.makeCylinder(1.6, 5.0, V(21.92, 0.0, -4.0)))
     pilot = Part.makeCylinder(11.0, 1.5, V(0, 0, 0), V(0, 0, 1))
     shaft = Part.makeCylinder(2.5, shaft_len, V(0, 0, 0), V(0, 0, 1))
+    # True 4.5 mm D-cut flat on the Ø5.0 mm shaft (0.5 mm flat cut on +X side)
+    shaft = shaft.cut(Part.makeBox(2.0, 8.0, shaft_len + 2.0, V(2.0, -4.0, 1.5)))
     shp = body.fuse(ears).fuse(pilot).fuse(shaft).removeSplitter()
     rot = App.Rotation(V(0, 0, 1), shaft_dir)
     if abs(ear_angle_deg) > 1e-6:
@@ -631,87 +636,143 @@ def build_v6_assembly(save_path=None):
     add_part(grp_fun, "Funnel_Cradle_Arm", "Quick-Lift Cradle Arm for Lyman Aluminum Funnel", fun_arm, COL_PRINT_ORG)
 
     # -------------------------------------------------------------------------
-    # 06. DESK-LEVEL 12-STATION DUAL-CALIBER CAROUSEL (Sits Directly on Desk Z=0..24 mm!)
-    #     Motor 5: Flat NEMA 14 (4:1) | Motor 6: Tucked MG90S | HiLetgo 3144E Hall
+    # 06. DIRECT-DRIVE 12-STATION DUAL-CALIBER CAROUSEL (ZERO GEARS! REAL BOLT HOLES!)
+    #     - Motor 5 (YEJMKJ NEMA 14): Direct-drive at center, 2x counterbored M3 holes @ 43.84 mm!
+    #     - Closed-bottom wheels (2.0 mm floor) -> brass rides ON wheel -> ZERO sliding friction!
+    #     - Motor 6 (MG90S): Solid 5 mm vertical bulkhead w/ 23.4x12.8 pocket & 2x Ø2.3 holes @ 27.5 mm!
+    #     - HiLetgo 3144E Hall: Solid standoff boss w/ M3 hole + Ø4.3x2.2 magnet pocket under wheels!
     # -------------------------------------------------------------------------
     grp_car_fix = doc.addObject("App::Part", "Rotary_Carousel_Base")
-    grp_car_fix.Label = "06a Desk-Level Carousel Housing (Z=0..24 mm), NEMA 14, MG90S & 3144E Hall"
+    grp_car_fix.Label = "06a Direct-Drive Carousel Housing (Real Bolt Holes), NEMA 14, MG90S & 3144E"
     root.addObject(grp_car_fix)
 
+    BRASS_Z = P["Carousel_Brass_Z"]   # 24.4 mm (wheel sits Z=22.4..48.4, 2.0 mm floor -> brass at 24.4!)
+    N14_FACE_Z = 16.5                 # NEMA 14 front face bolts flush under Z=16.5..21.0 shelf (+0.7 mm SHCS head clear!)
+    HALL_X, HALL_Y = CAR_X - 18.0, CAR_Y + 34.0   # (45.5, -96.0) open left bay, >4 mm clear of wall, NEMA 14 & MG90S!
+    MG90_X, MG90_Y, MG90_Z = CX + 13.5, DUMP_Y - 31.0, 9.6  # (77.0, -103.0, 9.6) -> shaft at (71.6, -72.5, 9.6)!
+
+    # 1. Outer cylindrical shell + rear elevator lobe (Z = 0..22.0 mm)
     deck_outer = Part.makeCylinder(64.0, DECK_Z, V(CAR_X, CAR_Y, 0.0))
-    deck_cav   = Part.makeCylinder(54.0, 19.0, V(CAR_X, CAR_Y, 1.5))
     elev_lobe  = Part.makeBox(68.0, 36.0, DECK_Z, V(CX - 20.0, DUMP_Y - 16.0, 0.0))
-    elev_cav   = Part.makeBox(58.0, 28.0, 19.0, V(CX - 15.0, DUMP_Y - 12.0, 1.5))
+    # Open underside cavity (ceiling at Z = 19.6 mm -> 2.4 mm thick top deck, +0.7 mm above max cam swing!)
+    deck_cav   = Part.makeCylinder(56.0, 20.1, V(CAR_X, CAR_Y, -0.5))
+    elev_cav   = Part.makeBox(60.0, 28.0, 20.1, V(CX - 16.0, DUMP_Y - 12.0, -0.5))
     housing = deck_outer.fuse(elev_lobe).cut(deck_cav).cut(elev_cav)
-    # Open underside access for installing motors/gears from below (Z = -1..2.0 mm)!
-    housing = housing.cut(Part.makeCylinder(54.0, 3.0, V(CAR_X, CAR_Y, -1.0)))
-    housing = housing.cut(Part.makeBox(58.0, 28.0, 3.0, V(CX - 15.0, DUMP_Y - 12.0, -1.0)))
-    housing = housing.cut(Part.makeCylinder(11.0, 10.0, V(CAR_X, CAR_Y, DECK_Z - 7.0)))  # 608ZZ hub bore
-    housing = housing.cut(Part.makeCylinder(4.9, 12.0, V(CX, DUMP_Y, DECK_Z - 8.0)))     # Universal Ø9.8 mm plunger bore
-    housing = housing.cut(Part.makeCylinder(4.0, 5.0, V(CAR_X - 30.0, CAR_Y, 19.5)))     # M5 shaft relief
-    # Rear wire exit arch facing directly toward Riser Cradle!
-    housing = housing.cut(Part.makeBox(20.0, 16.0, 12.0, V(CX - 10.0, DUMP_Y + 12.0, 0.5)))
-    add_part(grp_car_fix, "Carousel_Slide_Housing", "Desk-Level Carousel Deck & Gear Housing (24 mm tall)", housing.removeSplitter(), COL_DECK_DARK)
 
-    # Motor 5: YEJMKJ 0.9 deg NEMA 14 Round Pancake tucked flat at Z = 1.0..15.95 mm
-    m5_x, m5_y = CAR_X - 30.0, CAR_Y
-    car_n14 = make_nema14_round_shape(V(m5_x, m5_y, 16.0), V(0, 0, 1), ear_angle_deg=90.0, body_len=14.95, shaft_len=6.0)
-    add_part(grp_car_fix, "Carousel_Motor_NEMA14", "Motor 5: 0.9 deg NEMA 14 Round Carousel (SKR XM)", car_n14, COL_STEPPER_BLK)
+    # 2. Solid 4.5 mm thick Center NEMA 14 Mounting Shelf (Z = 16.5..21.0 mm, recessed 1 mm below Z=22!)
+    #    Fused solidly to top ceiling via annular shoulder + 2 thick cross-ribs!
+    n14_shelf = Part.makeCylinder(29.0, 4.5, V(CAR_X, CAR_Y, N14_FACE_Z))
+    n14_ring  = Part.makeCylinder(29.0, 5.5, V(CAR_X, CAR_Y, N14_FACE_Z)).cut(
+                Part.makeCylinder(25.5, 6.5, V(CAR_X, CAR_Y, N14_FACE_Z - 0.5)))
+    # Top annular thrust ring (Ø36 OD / Ø25 ID, Z=21..22 mm) gently supports wheel hub!
+    thrust_ring = Part.makeCylinder(18.0, 1.0, V(CAR_X, CAR_Y, 21.0)).cut(
+                  Part.makeCylinder(12.5, 2.0, V(CAR_X, CAR_Y, 20.5)))
+    # 2x thick cross-ribs tying NEMA 14 shelf solidly to outer perimeter wall along ±X
+    rib_x = Part.makeBox(120.0, 14.0, 5.5, V(CAR_X - 60.0, CAR_Y - 7.0, N14_FACE_Z))
+    housing = housing.fuse(n14_shelf).fuse(n14_ring).fuse(thrust_ring).fuse(rib_x)
+    # Recess top pocket (Z=21..23 mm) inside R=25.5 mm (outside thrust ring) so M3 heads sit strictly below Z=22!
+    housing = housing.cut(Part.makeCylinder(25.5, 2.0, V(CAR_X, CAR_Y, 21.0)).cut(
+                          Part.makeCylinder(18.0, 3.0, V(CAR_X, CAR_Y, 20.5))))
+    # Center Ø23.0 mm pilot bore for NEMA 14 Ø22 mm boss & Ø5 mm D-shaft!
+    housing = housing.cut(Part.makeCylinder(11.5, 10.0, V(CAR_X, CAR_Y, N14_FACE_Z - 1.0)))
+    # 2x REAL counterbored M3 bolt holes @ exact 43.84 mm spacing (±21.92 mm along X)!
+    # 2.2 mm solid flange below counterbore (Z=16.5..18.7) -> DIN 912 M3 SHCS head ends at Z=21.7 (+0.7 mm clear of wheel!)
+    for dx_m3 in (-21.92, +21.92):
+        housing = housing.cut(Part.makeCylinder(1.7, 10.0, V(CAR_X + dx_m3, CAR_Y, N14_FACE_Z - 1.0)))  # Ø3.4 mm M3 clear
+        housing = housing.cut(Part.makeCylinder(3.1, 4.5, V(CAR_X + dx_m3, CAR_Y, N14_FACE_Z + 2.2)))   # Ø6.2 mm head c'bore
 
-    pin12  = make_spur_gear_visual(V(m5_x, m5_y, 16.4), V(0, 0, 1), pitch_r=5.7, teeth=12, thick=3.5, bore_r=2.6, rot_deg=15.0)
-    bull48 = make_spur_gear_visual(V(CAR_X, CAR_Y, 16.4), V(0, 0, 1), pitch_r=23.5, teeth=48, thick=3.5, bore_r=4.1)
-    car_shaft = Part.makeCylinder(4.0, 34.0, V(CAR_X, CAR_Y, 12.5))
-    add_part(grp_car_fix, "Carousel_Gear_12T", "Carousel Drive Pinion (12T mod 1.0)", pin12, COL_PRINT_BLUE)
-    add_part(grp_car_fix, "Carousel_Gear_48T", "Carousel Bull Gear (48T, 4:1 -> 10.2 Ncm)", bull48.fuse(car_shaft), COL_PRINT_ORG)
+    # 3. Solid 5.0 mm Integral MG90S Mounting Bulkhead (Z = 0..20.5 mm -> support-free upside-down print!)
+    #    Ears press flat against Y = -84.5 mm (bulkhead spans Y = -84.5..-79.5, X = 56.0..108.0)!
+    mg_wall = Part.makeBox(52.0, 5.0, 20.5, V(56.0, DUMP_Y - 12.5, 0.0))
+    housing = housing.fuse(mg_wall)
+    # Cut exact 23.4 x 12.8 mm pass-through window for MG90S front body collar!
+    housing = housing.cut(Part.makeBox(23.4, 8.0, 12.8, V(MG90_X - 11.7, DUMP_Y - 14.0, MG90_Z - 6.4)))
+    # Cut 2x REAL Ø2.3 mm bolt holes straight through the 5 mm bulkhead @ exact 27.5 mm MG90S ear spacing!
+    for dx_srv in (-13.75, +13.75):
+        housing = housing.cut(Part.makeCylinder(1.15, 10.0, V(MG90_X + dx_srv, DUMP_Y - 15.0, MG90_Z), V(0, 1, 0)))
 
-    # Motor 6: MG90S Servo tucked flat at Z = 2.4..14.6 mm (1.8 mm strictly below 48T gear at Z=16.4!)
-    m6_mg90s = make_mg90s_shape(V(CX + 13.0, DUMP_Y - 31.5, 8.5), rot_deg=(-90, 0, 0))
-    add_part(grp_car_fix, "Case_Elevator_MG90S", "Motor 6: MG90S Case Elevator Servo (HAT CH1, 70x Margin!)", m6_mg90s, COL_SERVO_BLUE)
+    # 4. Solid Plunger Guide Bushing around Station 0 (CX, DUMP_Y) -> 3.0 mm long Ø7.8 mm precision bore!
+    pl_boss = Part.makeCylinder(6.5, 3.0, V(CX, DUMP_Y, DECK_Z - 3.0))
+    housing = housing.fuse(pl_boss)
+    housing = housing.cut(Part.makeCylinder(3.9, 10.0, V(CX, DUMP_Y, DECK_Z - 6.0)))  # Ø7.8 mm bore for Ø7.2 plunger
 
-    # HiLetgo 3144E (B01NBE2XIR) Hall Effect Sensor Module under Station 0
-    hall_pcb = Part.makeBox(15.0, 18.5, 3.0, V(CX - 7.5, DUMP_Y - 19.0, 17.0))
-    add_part(grp_car_fix, "Carousel_Hall_Sensor", "HiLetgo 3144E Hall Sensor Module (B01NBE2XIR)", hall_pcb, (0.08, 0.36, 0.72))
+    # 5. Solid HiLetgo 3144E Hall Sensor Standoff Boss + REAL Ø3.2 mm M3 Through-Hole at (45.5, -96.0)!
+    hall_boss = Part.makeBox(12.0, 12.0, 5.0, V(HALL_X - 6.0, HALL_Y - 6.0, DECK_Z - 6.5))
+    housing = housing.fuse(hall_boss)
+    housing = housing.cut(Part.makeCylinder(1.6, 12.0, V(HALL_X, HALL_Y, DECK_Z - 8.0)))  # Clean Ø3.2 M3 hole!
 
-    # 06b. Dual-Caliber Quick-Swap Carousel Wheels (6.5 CM visible + .223 Rem alt hidden)
-    def build_carousel_wheel_solid(pocket_r):
-        w_z0 = DECK_Z + 0.4
-        w_h = P["Carousel_Wheel_H"]
+    # 6. Wide rear screwdriver-access & wire exit arch (X = 53.5..98.0, Z = 0..14.0 mm)!
+    #    Gives straight-in screwdriver access to BOTH MG90S M2 bolts (X=63.25 & 90.75) + spline screw (X=71.6),
+    #    and prints as a 100% support-free open U-notch when flipped upside-down!
+    housing = housing.cut(Part.makeBox(44.5, 14.0, 14.0, V(CX - 10.0, DUMP_Y + 11.0, -0.5)))
+    add_part(grp_car_fix, "Carousel_Slide_Housing",
+             "Direct-Drive Carousel Base Housing (2x M3 NEMA14 + 2x M2 MG90S + M3 Hall Holes!)",
+             housing.removeSplitter(), COL_DECK_DARK)
+
+    # Motor 5: YEJMKJ 0.9 deg NEMA 14 Round Pancake — DIRECT DRIVE at Center (CAR_X, CAR_Y)!
+    # Body Z = 2.05..17.0 mm (2.05 mm clear of desk), Ø5x15 mm D-shaft extends up to Z = 32.0 mm!
+    m5_x, m5_y = CAR_X, CAR_Y
+    car_n14 = make_nema14_round_shape(V(m5_x, m5_y, N14_FACE_Z), V(0, 0, 1), ear_angle_deg=0.0, body_len=14.95, shaft_len=15.0)
+    add_part(grp_car_fix, "Carousel_Motor_NEMA14", "Motor 5: Direct-Drive 0.9° NEMA 14 (SKR XM, 2x M3 @ 43.84)", car_n14, COL_STEPPER_BLK)
+
+    # Motor 6: MG90S Servo bolted straight through the solid 5 mm bulkhead (2x Ø2.3 holes @ 27.5 mm!)
+    m6_mg90s = make_mg90s_shape(V(MG90_X, MG90_Y, MG90_Z), rot_deg=(-90, 0, 0))
+    add_part(grp_car_fix, "Case_Elevator_MG90S", "Motor 6: MG90S Elevator Servo (HAT CH1, Bolted to Bulkhead)", m6_mg90s, COL_SERVO_BLUE)
+
+    # HiLetgo 3144E (B01NBE2XIR) Hall Effect Sensor Module bolted to its standoff boss at (39.5, -88.0)!
+    hall_pcb = Part.makeBox(15.0, 18.5, 3.0, V(HALL_X - 7.5, HALL_Y - 5.0, DECK_Z - 9.5))
+    hall_pcb = hall_pcb.cut(Part.makeCylinder(1.6, 5.0, V(HALL_X, HALL_Y, DECK_Z - 10.5)))
+    add_part(grp_car_fix, "Carousel_Hall_Sensor", "HiLetgo 3144E Hall Sensor (M3 Bolted to Standoff)", hall_pcb, (0.08, 0.36, 0.72))
+
+    # 06b. Closed-Bottom Direct-Drive Dual-Caliber Wheels (Brass Rides ON Wheel -> ZERO Friction!)
+    def build_carousel_wheel_solid(pocket_r, floor_hole_r):
+        w_z0 = DECK_Z + 0.4        # 22.4 mm (0.4 mm air gap above Z=22.0 housing top!)
+        floor_t = 2.0              # Solid 2.0 mm bottom floor -> brass rests at Z = 24.4 mm!
+        w_h = P["Carousel_Wheel_H"]  # 26.0 mm (Z = 22.4..48.4 mm)
         w = Part.makeCylinder(P["Carousel_OD"] / 2.0, w_h, V(CAR_X, CAR_Y, w_z0))
-        ring_cut = Part.makeCylinder(34.0, 18.0, V(CAR_X, CAR_Y, w_z0 + 8.0)).cut(
-                   Part.makeCylinder(16.0, 20.0, V(CAR_X, CAR_Y, w_z0 + 7.0)))
+        # Lightweight open middle trough (leaves solid Ø36 mm center drive hub & thick outer pocket rim!)
+        ring_cut = Part.makeCylinder(41.0, w_h - 4.0, V(CAR_X, CAR_Y, w_z0 + 4.0)).cut(
+                   Part.makeCylinder(15.0, w_h, V(CAR_X, CAR_Y, w_z0 + 3.0)))
         w = w.cut(ring_cut)
-        w = w.cut(Part.makeCylinder(4.1, w_h + 2.0, V(CAR_X, CAR_Y, w_z0 - 1.0)))
+        # Positive-drive D-shaft hub bore matching YEJMKJ NEMA 14 Ø5.0 mm (4.5 mm D-cut) steel shaft!
+        # Bore Ø5.2 mm flattened at +X = CAR_X + 2.15 mm, 12.0 mm engagement (Z = 22.4..34.4 mm)
+        d_bore = Part.makeCylinder(2.60, 14.0, V(CAR_X, CAR_Y, w_z0 - 1.0)).cut(
+                 Part.makeBox(2.0, 8.0, 16.0, V(CAR_X + 2.15, CAR_Y - 4.0, w_z0 - 2.0)))
+        w = w.cut(d_bore)
+        # Optional M3 set-screw hole + captive M3 hex-nut drop-in slot facing the D-flat (+X)!
+        w = w.cut(Part.makeCylinder(1.65, 16.0, V(CAR_X + 2.0, CAR_Y, w_z0 + 6.0), V(1, 0, 0)))
+        w = w.cut(Part.makeBox(2.7, 5.7, 14.0, V(CAR_X + 7.5, CAR_Y - 2.85, w_z0 + 3.0)))
+        # 12x Stepped Caliber Pockets: upper pocket holds brass, smaller floor hole passes Ø7.2 plunger!
         holes = []
         for k in range(P["Carousel_Stations"]):
             ang = math.radians(k * 30.0)
             px = CAR_X + CAR_R * math.sin(ang)
             py = CAR_Y + CAR_R * math.cos(ang)
-            holes.append(Part.makeCylinder(pocket_r, w_h + 4.0, V(px, py, w_z0 - 2.0)))
+            holes.append(Part.makeCylinder(pocket_r, w_h, V(px, py, w_z0 + floor_t)))
             holes.append(Part.makeCone(pocket_r, pocket_r + 1.1, 2.5, V(px, py, w_z0 + w_h - 2.3)))
-        return w.cut(Part.makeCompound(holes))
+            holes.append(Part.makeCylinder(floor_hole_r, floor_t + 3.0, V(px, py, w_z0 - 1.5)))
+        # Real Ø4.3 x 2.2 mm neodymium magnet recess on underside directly over HiLetgo 3144E Hall sensor!
+        holes.append(Part.makeCylinder(2.15, 2.4, V(HALL_X, HALL_Y, w_z0 - 0.2)))
+        return w.cut(Part.makeCompound(holes)).removeSplitter()
 
     grp_wheel = doc.addObject("App::Part", "Carousel_Wheel_Group")
-    grp_wheel.Label = "06b 12-Station Carousel (6.5mm Creedmoor — Ø12.6 mm Pockets)"
+    grp_wheel.Label = "06b Direct-Drive 12-Station Carousel (6.5mm Creedmoor — Ø12.6 / Ø9.8 Floor)"
     root.addObject(grp_wheel)
-    add_part(grp_wheel, "Carousel_Wheel", "Carousel Wheel — 6.5mm Creedmoor (Ø12.6 Pockets)",
-             build_carousel_wheel_solid(6.3), COL_CAROUSEL)
+    add_part(grp_wheel, "Carousel_Wheel", "Carousel Wheel — 6.5mm Creedmoor (Direct-Drive D-Hub)",
+             build_carousel_wheel_solid(6.3, 4.9), COL_CAROUSEL)
     for k in range(P["Carousel_Stations"]):
         ang = math.radians(k * 30.0)
         px = CAR_X + CAR_R * math.sin(ang)
         py = CAR_Y + CAR_R * math.cos(ang)
         add_part(grp_wheel, f"Brass_Case_{k:02d}", f"6.5 Creedmoor Case #{k+1:02d}",
-                 make_brass_case_shape(px, py, DECK_Z, caliber="65cm"), COL_BRASS_CASE)
+                 make_brass_case_shape(px, py, BRASS_Z, caliber="65cm"), COL_BRASS_CASE)
 
-    # Alternate .223 Remington Wheel + Drop-In Sleeve + Lyman .22 Orange Insert (Hidden by default)
+    # Alternate .223 Remington Direct-Drive Wheel + Lyman .22 Orange Insert (Hidden by default)
     grp_w223 = doc.addObject("App::Part", "Carousel_Wheel_223_Alt")
-    grp_w223.Label = "06c Alt .223 Rem Wheel, Drop-In Sleeve & Lyman .22 Insert"
+    grp_w223.Label = "06c Alt .223 Rem Direct-Drive Wheel (Ø10.2 / Ø8.0 Floor) & Lyman .22 Insert"
     root.addObject(grp_w223)
-    add_part(grp_w223, "Carousel_Wheel_223Rem", "Carousel Wheel — .223 Remington (Ø10.2 Pockets)",
-             build_carousel_wheel_solid(5.1), (0.14, 0.56, 0.42))
-    sleeve_223 = Part.makeCylinder(6.25, P["Carousel_Wheel_H"], V(CX, DUMP_Y, DECK_Z + 0.4)).cut(
-                 Part.makeCylinder(5.10, P["Carousel_Wheel_H"] + 2.0, V(CX, DUMP_Y, DECK_Z - 0.6)))
-    add_part(grp_w223, "Carousel_223_Adapter_Sleeve", "Drop-In .223 Sleeve (12.5 OD / 10.2 ID, Print 12x)",
-             sleeve_223, COL_PRINT_ORG)
+    add_part(grp_w223, "Carousel_Wheel_223Rem", "Carousel Wheel — .223 Remington (Direct-Drive D-Hub)",
+             build_carousel_wheel_solid(5.1, 4.0), (0.14, 0.56, 0.42))
     add_part(grp_w223, "Lyman_Insert_223", "Lyman .22 Orange Anodized Insert (Owned)",
              make_lyman_orange_insert(CX, DUMP_Y, FUN_BOT_Z, caliber="223"), COL_LYMAN_ORG)
     for k in range(P["Carousel_Stations"]):
@@ -720,19 +781,36 @@ def build_v6_assembly(save_path=None):
         py = CAR_Y + CAR_R * math.cos(ang)
         dz_223 = P["Case_Lift_223"] if k == 0 else 0.0
         add_part(grp_w223, f"Brass_223_Case_{k:02d}", f".223 Rem Case #{k+1:02d}",
-                 make_brass_case_shape(px, py, DECK_Z + dz_223, caliber="223"), (0.90, 0.78, 0.30))
+                 make_brass_case_shape(px, py, BRASS_Z + dz_223, caliber="223"), (0.90, 0.78, 0.30))
     if HAS_GUI and grp_w223.ViewObject:
         grp_w223.ViewObject.Visibility = False
 
-    # 06d. Universal Ø9.0 mm Case Elevator Plunger (0.5 mm clear of desk Z=0 when lowered,
-    #      stays <= 19.5 mm < 20.5 mm cavity ceiling even at full +13 mm .223 lift!)
+    # 06d. Universal Ø7.2 mm Slotted Scotch-Yoke Case Elevator Plunger + 6.5 mm MG90S Eccentric Cam!
+    #      Fits through BOTH Ø9.8 (6.5CM) & Ø8.0 (.223) wheel floor holes; cam pin centered at Z=3.1..16.1 mm!
     grp_elev = doc.addObject("App::Part", "Case_Elevator_Moving")
-    grp_elev.Label = "06d Universal Case Elevator Plunger (Ø9.0 mm)"
+    grp_elev.Label = "06d Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm)"
     root.addObject(grp_elev)
-    plunger_head = Part.makeCylinder(P["Plunger_OD"] / 2.0, 23.0, V(CX, DUMP_Y, DECK_Z - 23.0))  # Z = 1.0..24.0
-    plunger_yoke = Part.makeBox(22.0, 6.0, 4.5, V(CX - 5.0, DUMP_Y + 0.5, DECK_Z - 23.0))       # Z = 1.0..5.5 -> +13 = 14.0..18.5 < 20.5!
-    add_part(grp_elev, "Elevator_Plunger", "Universal Case Elevator Plunger (Ø9.0 mm, 6.5CM + .223)",
-             plunger_head.fuse(plunger_yoke).removeSplitter(), COL_PRINT_ORG)
+    plunger_head = Part.makeCylinder(P["Plunger_OD"] / 2.0, BRASS_Z - 0.5, V(CX, DUMP_Y, 0.5))  # Z = 0.5..24.4
+    # Scotch-yoke crosshead (Y = -70.5..-65.5, Z = 0.5..5.7 -> +13.0 = 18.7 < 19.0 pl_boss!)
+    yoke_blk = Part.makeBox(22.5, 5.0, 5.2, V(CX, DUMP_Y + 1.5, 0.5))                           # X = 63.5..86.0
+    # REAL 12.5 x 3.6 mm horizontal slot (X = 69.0..81.5, Z = 1.3..4.9 -> centered at Z = 3.1 mm!)
+    yoke_slot = Part.makeBox(12.5, 8.0, 3.6, V(CX + 5.5, DUMP_Y + 0.0, 1.3))                    # +0.2 mm clear on Ø3.2 pin!
+    plunger_tie = Part.makeBox(7.2, 4.5, 5.2, V(CX - 3.6, DUMP_Y - 1.5, 0.5))
+    plunger = plunger_head.fuse(plunger_tie).fuse(yoke_blk).cut(yoke_slot).removeSplitter()
+    add_part(grp_elev, "Elevator_Plunger", "Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm, 6.5CM + .223)",
+             plunger, COL_PRINT_ORG)
+
+    # Real 3D 6.5 mm Eccentric Scotch-Yoke Cam mounted on MG90S spline at (71.6, -74.7, 9.6)!
+    cam_r = 6.5
+    cam_hub = Part.makeCylinder(4.5, 3.5, V(0, 0, 0), V(0, 1, 0))
+    cam_tip = Part.makeCylinder(2.8, 3.5, V(cam_r, 0, 0), V(0, 1, 0))
+    cam_web = Part.makeBox(cam_r, 3.5, 5.6, V(0, 0, -2.8))
+    cam_pin = Part.makeCylinder(1.6, 5.0, V(cam_r, 3.5, 0), V(0, 1, 0))                         # Ø3.2 x 5.0 mm drive pin
+    cam_shp = cam_hub.fuse(cam_tip).fuse(cam_web).fuse(cam_pin).removeSplitter()
+    cam_shp = cam_shp.cut(Part.makeCylinder(2.45, 2.35, V(0, -0.05, 0), V(0, 1, 0)))            # Ø4.9 spline socket (2.3 mm deep)
+    cam_shp = cam_shp.cut(Part.makeCylinder(1.15, 6.0, V(0, -1.0, 0), V(0, 1, 0)))              # M2 center spline screw hole
+    cam_shp = cam_shp.cut(Part.makeCylinder(1.0, 6.0, V(cam_r * 0.5, -1.0, 0), V(0, 1, 0)))     # Optional horn-tie M2 hole
+    add_part(grp_car_fix, "Elevator_Cam", "MG90S 6.5 mm Scotch-Yoke Elevator Cam (Ø3.2 Pin)", cam_shp, COL_PRINT_ORG)
 
     # -------------------------------------------------------------------------
     # 07. COMPACT SINGLE-SWITCH ENABLE/DISABLE POD — STARELO B09BKW2QDR (12 mm BLUE-LED)
@@ -928,6 +1006,12 @@ def apply_v6_state(doc, cov_z=0.0, y_off=-193.0, z_lift=0.0, dump_deg=0.0,
     R_car = App.Rotation(V(0, 0, 1), car_deg)
     wheel_grp.Placement = App.Placement(car_c - R_car.multVec(car_c), R_car)
     elev_grp.Placement = App.Placement(V(0, 0, case_lift), App.Rotation())
+    elev_cam = doc.getObject("Elevator_Cam")
+    if elev_cam:
+        cam_c = V(P["Center_X"] + 13.5 - 5.4, P["Dump_Center_Y"] - 31.0 + 28.3, 9.6)  # (71.6, -74.7, 9.6)
+        s_val = max(-1.0, min(1.0, (case_lift - 6.5) / 6.5))
+        phi_deg = math.degrees(math.asin(s_val))
+        elev_cam.Placement = App.Placement(cam_c, App.Rotation(V(0, 1, 0), -phi_deg))
 
     for k in range(P["Carousel_Stations"]):
         c_obj = doc.getObject(f"Brass_Case_{k:02d}")

@@ -11,7 +11,7 @@ An automated, zero-modification electro-mechanical pan dumper and 12-station dua
   - ChargeMaster Link Cradle (`Riser_Cradle_Front/Rear`): **`78 mm` tall** (down `63 mm` from V5's `141 mm` tower — still houses the slide-out `SKR Mini E3 V3.0 + RPi + Waveshare HAT` tray underneath with `27.4 mm` open airflow headroom!).
   - Right Linear Rail Frame (`Right_Rail_Frame_Front/Rear`): **`78 mm` tall** (`83 mm` incl. molded `5 mm` `KP08` pads).
   - Compact Cover Lifter Column: **`148 mm` long × `26 mm` tall** laid flat on the bed (`+60 mm` VHB lift clears the lifted pan by `22.1 mm`).
-  - Desk-Level Carousel Housing: **`24 mm` tall** sitting directly on the desk (`Z = 0..24 mm`).
+  - Desk-Level Direct-Drive Carousel Housing: **`22 mm` tall** sitting directly on the desk (`Z = 0..22 mm`, prints upside-down **100% support-free** with real bolted NEMA 14, MG90S, and Hall sensor mounts — zero carousel gears!).
   - Total print weight drops from `1.62 kg` → **`~1.05 kg` PETG/ASA** (`~21 hours` on Bambu P1S).
 - **Real Lyman Machined Aluminum Funnel + Anodized Inserts:** Drops directly into `17_Lyman_Funnel_Cradle_Arm` (indexing its embossed `Lyman` side tab) — **zero static cling, zero ESD-PETG filament needed**, and 5-second vertical lift-out to swap `.25/6.5mm` ↔ `.22` inserts.
 - **Calibrated for Your Real RCBS Pan (`88.0 × 60.5 × 17.5 mm`):** Two-tine `Pan_Fork` (`58 mm` inner tine gap) clears the `Ø53.5 mm` platen by `2.7 mm`, slides cleanly under both `±X` spout wings (`3.7 mm` vertical clearance on insert), and sweeps `0°..170°` with `≥ 11.0 mm` pan clearance above the Lyman aluminum funnel.
@@ -25,14 +25,14 @@ Clone this repo and you can slice and print immediately:
 
 | File / Folder | Description |
 |---|---|
-| `ChargeMaster_AutoDump_V6_Bambu_P1S_PLA.3mf` | **One-click Bambu Studio project** (`Bambu Lab P1S 0.4 nozzle`, **Bambu PLA Basic**, 7 pre-arranged build plates covering all 25 parts with per-object wall/infill/ironing overrides baked in!). |
-| `stl/` (`01_`–`26_`, 26 files) | Ready-to-print Bambu P1S STLs (`<= 250 mm` XY, **max Z height `83 mm`!**), flat on `Z = 0`, including `6.5 CM` & `.223` wheels, drop-in `.223` sleeves, Lyman funnel cradle arm, `MG90S` cams, and `B09BKW2QDR` control pod. |
-| `ChargeMaster_AutoDump_V6.FCStd` | Complete **Auto-Dump V6.0** FreeCAD 1.0 assembly (50+ OCC collision checks verified `0.000 mm³` across all poses & `0°..170°` dump sweep). |
+| `ChargeMaster_AutoDump_V6_Bambu_P1S_PLA.3mf` | **One-click Bambu Studio project** (`Bambu Lab P1S 0.4 nozzle`, **Bambu PLA Basic**, 7 pre-arranged build plates covering all 23 parts with zero supports and per-object wall/infill/ironing overrides baked in!). |
+| `stl/` (`01_`–`23_`, 23 files) | Ready-to-print Bambu P1S STLs (`<= 250 mm` XY, **max Z height `83 mm`!**), flat on `Z = 0`, including direct-drive closed-bottom `6.5 CM` & `.223` wheels, Lyman funnel cradle arm, slotted plunger, `MG90S` cams, and `B09BKW2QDR` control pod. |
+| `ChargeMaster_AutoDump_V6.FCStd` | Complete **Auto-Dump V6.2** FreeCAD 1.0 assembly (67+ carousel OCC/bolt-pin/cam-stroke checks + full-machine collision checks verified `0.000 mm³`). |
 | `RCBS_ChargeMaster_Link.FCStd` | Stock RCBS ChargeMaster Link reference CAD updated with the ruler-measured `88.0 × 60.5 × 17.5 mm` stainless pan. |
 | `ChargeMaster_AutoDump_V6_Build_Guide.pdf` | Complete **13-page illustrated Bambu P1S Build Manual (Rev 6.0)** with sourced BOM, zero-insert fastener map (`F1–F9`), wiring diagram, Klipper `printer.cfg`, Python control snippet, and commissioning checklist. |
 | `ChargeMaster_AutoDump_V6_Animation.mp4` / `.gif` | Full 12-stage animated cycle with live 6-axis HUD. |
 | `V5_CoverLift_And_PanLift_Explainer.png` | Visual cutaway explainer of the rack-and-pinion VHB cover lifter (`Motor 2`) and the self-locking `MG90S` Scotch-yoke pan lift (`Motor 3`). |
-| `build_chargemaster_link.py` / `build_autodump_v6.py` / `export_v6_stls.py` / `animate_autodump_v6.py` | Parametric FreeCAD Python scripts to rebuild both `.FCStd` files, re-export all 26 bed-ready STLs, and play/render the animation. |
+| `build_chargemaster_link.py` / `build_autodump_v6.py` / `export_v6_stls.py` / `build_bambu_p1s_3mf.py` / `animate_autodump_v6.py` | Parametric FreeCAD Python scripts to rebuild both `.FCStd` files, re-export all 23 bed-ready STLs, rebuild the 7-plate Bambu P1S PLA `.3mf`, and play/render the animation. |
 
 ---
 
@@ -44,8 +44,8 @@ Clone this repo and you can slice and print immediately:
   - **Motor 2 (VHB Cover Lifter, `SKR ZAM` + `Z-DIAG`):** `STEPPERONLINE 17HE15-1504S` NEMA 17 + `Ø24 mm` 16T rack-and-pinion (`+60 mm` lift).
   - **Motor 3 (Pan Short-Lift, `HAT CH 0`):** `MG90S` micro servo + `4.25 mm` Scotch-yoke cam (`+8.5 mm` lift, 26× torque margin).
   - **Motor 4 (170° Pan Dump, `SKR EM` + `E0-DIAG`):** Flat `YEJMKJ 0.9°` NEMA 14 Round + 3:1 (`12T→36T`) printed gears + `608ZZ` + `0.0°` hard rest-stop.
-  - **Motor 5 (12-Station Carousel, `SKR XM`):** Flat `YEJMKJ 0.9°` NEMA 14 Round + 4:1 (`12T→48T`) printed gears + `608ZZ` + **HiLetgo `3144E` Hall sensor (`B01NBE2XIR`)** on `X-STOP (PC0)` (`^!PC0`, active-LOW).
-  - **Motor 6 (Case Elevator, `HAT CH 1`):** `MG90S` micro servo + `7.0 mm` cam + universal `Ø9.0 mm` plunger (`+9.0 mm` lift for 6.5 CM into `.25/6.5mm` insert; `+13.0 mm` lift for `.223` into `.22` insert; 70× torque margin).
+  - **Motor 5 (12-Station Carousel, `SKR XM`):** **1:1 Direct-Drive** `YEJMKJ 0.9°` NEMA 14 Round bolted via `2×` counterbored M3 screws (`43.84 mm` spacing) into closed-bottom dual-caliber wheels (zero sliding friction, zero gears, D-shaft keyed hub + captive M3 set-screw nut slot) + **HiLetgo `3144E` Hall sensor (`B01NBE2XIR`)** on `X-STOP (PC0)` (`^!PC0`, active-LOW, `rotation_distance: 360`).
+  - **Motor 6 (Case Elevator, `HAT CH 1`):** `MG90S` micro servo bolted via `2×` M2 bolts (`27.5 mm` spacing) to an integral `5 mm` bulkhead with straight-in rear screwdriver access + `6.5 mm` eccentric cam + universal `Ø7.2 mm` slotted Scotch-yoke plunger (`+8.6 mm` lift for 6.5 CM into `.25/6.5mm` insert; `+12.6 mm` lift for `.223` into `.22` insert).
 - **Zero Heat-Set Inserts Required:** Standard M2/M2.5/M3/M4/M5 bolts & hex nuts, built-in `SCS8UU`/motor threads, drop-in M3 captive nut slots in gear hubs, and direct PETG pilot holes for PCBs/servos.
 
 ---
@@ -64,6 +64,6 @@ freecadcmd export_v6_stls.py
 
 ## Safety Reminders
 
-- **12 V Max for Waveshare Servo HAT:** Feed a single **12 V 6 A PSU**. Tap the Pi's 5 V USB-C buck converter *before* the Red NC E-Stop so hitting E-Stop cuts all motion power without corrupting the Pi SD card.
+- **12 V Max for Waveshare Servo HAT:** Feed a single **12 V 6 A PSU** (with a 5 V USB-C buck converter for the Raspberry Pi). Cap the NEMA 14 pancake run current at **`0.40 A`** so the motors stay cool against PLA parts.
 - **Verified SKR Mini E3 V3.0 Stepper Pinout:** Per BTT's official schematic (`SCH.pdf`), headers are wired **`2B–2A–1A–1B`** (Pins 1–2 = Coil 2, Pins 3–4 = Coil 1). Always verify coil continuity with a multimeter before powering on.
 - **Smokeless Powder Safety:** Complete dry-run commissioning plus 100 supervised live cycles before unattended operation. See `ChargeMaster_AutoDump_V6_Build_Guide.pdf` for the full checklist.
