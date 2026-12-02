@@ -113,7 +113,7 @@ PLATES = [
         "name": "Plate 2 - Desk Skeleton Rear (0.20mm PLA)",
         "layer_height": "0.2",
         "items": [
-            ("02_Desk_Skeleton_Rear.stl", 132.0, 130.0, 0.0, {"wall_loops": "3", "sparse_infill_density": "25%"}),
+            ("02_Desk_Skeleton_Rear.stl", 128.0, 128.0, 0.0, {"wall_loops": "3", "sparse_infill_density": "25%"}),
         ],
     },
     {
@@ -130,8 +130,8 @@ PLATES = [
         "name": "Plate 4 - Cradle Front, Rail Frame Front & Column (0.20mm PLA)",
         "layer_height": "0.2",
         "items": [
-            ("03_Riser_Cradle_Front.stl",      94.0, 170.0,  0.0, {"wall_loops": "4", "sparse_infill_density": "25%"}),
-            ("05_Right_Rail_Frame_Front.stl", 114.0,  46.0, 90.0, {"wall_loops": "4", "sparse_infill_density": "30%"}),
+            ("03_Riser_Cradle_Front.stl",      94.0, 171.0,  0.0, {"wall_loops": "4", "sparse_infill_density": "25%"}),
+            ("05_Right_Rail_Frame_Front.stl", 114.0,  44.0, 90.0, {"wall_loops": "4", "sparse_infill_density": "30%"}),
             ("08_Cover_Lifter_Column.stl",    222.0, 168.0, 90.0, {"wall_loops": "4", "sparse_infill_density": "35%"}),
         ],
     },
