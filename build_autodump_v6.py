@@ -53,7 +53,7 @@ V6_PARAMS = {
     "Cover_Column_H":     148.0,
     # Pan Short-Lift & Fork (for real 88x60.5x17.5 mm RCBS pan on platen Z = 78 + 64 = 142.0 mm)
     "Short_Lift_Stroke":    8.5,
-    "Fork_Pivot_Z":       157.0,    # Lifted +8.5 -> 165.5 mm; clears Z=141.5 Lyman funnel at EVERY angle 0..170°!
+    "Fork_Pivot_Z":       178.0,    # Lifted +8.5 -> 186.5 mm; captive cradle clears Z=141.5 Lyman funnel at EVERY angle 0..170°!
     "Dump_Angle_Deg":     170.0,
     # Right Linear Rail Desk Frame (B0BK4JMM2K uncut 300 mm kit)
     "Rail_Deck_Top_Z":     78.0,    # ONLY 78 mm tall! SK8 (20 mm) -> shafts at Z = 98.0 mm! KP08 on 5 mm pads -> 98.0!
@@ -532,27 +532,46 @@ def build_v6_assembly(save_path=None):
         Part.makeBox(40.0, 30.0, 45.0, V(-38.0, 110.0, 10.0))
     )
 
-    # Low-Profile Right Rail Desk Frame (Z = 0..78 mm -> ONLY 78 mm tall! Uncut B0BK4JMM2K 300 mm kit!)
-    right_top = Part.makeBox(80.0, 326.0, 12.0, V(134.0, -138.0, RAIL_Z - 12.0))
-    kp_pad_f  = Part.makeBox(58.0, 16.0, 5.0, V(141.0, -136.0, RAIL_Z))
-    kp_pad_r  = Part.makeBox(58.0, 16.0, 5.0, V(141.0, 150.0, RAIL_Z))
+    # Low-Profile Right Rail Desk Frame (Z = 0..78 mm, X = 134..222, Y = -138..204 -> fits uncut 300 mm kit + NEMA 17!)
+    # Non-overlapping KP08 (Y=-125.5 & +162.5) and SK8 (Y=-108.5 & +145.5) with REAL M5 & M4 heat-set insert bores!
+    ROD_XL, ROD_XR, SCREW_X = 155.0, 199.0, 177.0
+    right_top = Part.makeBox(88.0, 342.0, 12.0, V(134.0, -138.0, RAIL_Z - 12.0))   # X=134..222, Y=-138..204
+    kp_pad_f  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0, -133.5, RAIL_Z))   # Y=-133.5..-117.5 (KP08 @ -125.5)
+    kp_pad_r  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0,  154.5, RAIL_Z))   # Y=+154.5..+170.5 (KP08 @ +162.5)
     pier_f    = Part.makeBox(56.0, 22.0, RAIL_Z - 12.0, V(138.0, -134.0, 0.0))
     pier_m    = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 6.0, 0.0))
     pier_r    = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 160.0, 0.0))
     tie_web   = Part.makeBox(8.0, 184.0, RAIL_Z - 12.0, V(130.5, 0.0, 0.0)).cut(
         Part.makeBox(14.0, 120.0, 42.0, V(128.0, 32.0, 14.0))
     )
-    # Local 6 mm thick backing boss on Right_Rail_Frame_R at Y=78..106 so mid tie-web dovetail socket has solid backing!
+    # Local 6 mm thick backing boss on Right_Rail_Frame_R at Y=80..104 so mid tie-web dovetail socket has solid backing!
     mid_tie_boss_bot = Part.makeBox(11.0, 24.0, 14.0, V(134.0, 80.0, 0.0))
     mid_tie_boss_top = Part.makeBox(11.0, 24.0, 12.0, V(134.0, 80.0, 54.0))
     cradle_full = riser.fuse(left_wing).fuse(right_top).fuse(kp_pad_f).fuse(kp_pad_r).fuse(pier_f).fuse(pier_m).fuse(pier_r).fuse(tie_web)
-    cradle_full = cradle_full.fuse(mid_tie_boss_bot).fuse(mid_tie_boss_top).removeSplitter()
+    cradle_full = cradle_full.fuse(mid_tie_boss_bot).fuse(mid_tie_boss_top)
+
+    # Cut REAL Heat-Set Insert Mounting Holes into Right Rail Frame:
+    # - 8x M5 Heat-Set Insert bores (Ø6.4 x 10.0 mm) for 4x SK8 shaft supports (rx ± 16 mm @ Y=-108.5 & +145.5)
+    rail_holes = []
+    for sk_y in (-108.5, 145.5):
+        for rx in (ROD_XL, ROD_XR):
+            for dx_sk in (-16.0, +16.0):
+                rail_holes.append(Part.makeCylinder(3.2, 10.5, V(rx + dx_sk, sk_y, RAIL_Z - 10.0)))
+    # - 4x M5 Heat-Set Insert bores (Ø6.4 x 10.0 mm) for 2x KP08 pillow blocks (SCREW_X ± 21 mm @ Y=-125.5 & +162.5)
+    for kp_y in (-125.5, 162.5):
+        for dx_kp in (-21.0, +21.0):
+            rail_holes.append(Part.makeCylinder(3.2, 10.5, V(SCREW_X + dx_kp, kp_y, RAIL_Z + 5.0 - 10.0)))
+    # - 4x M4 Heat-Set Insert bores (Ø5.6 x 8.5 mm) for Y_NEMA17_Bracket bolted base flange (X=154,200 @ Y=184,198)
+    for bx_n in (SCREW_X - 23.0, SCREW_X + 23.0):
+        for by_n in (184.0, 198.0):
+            rail_holes.append(Part.makeCylinder(2.8, 9.0, V(bx_n, by_n, RAIL_Z - 8.5)))
+    cradle_full = cradle_full.cut(Part.makeCompound(rail_holes)).removeSplitter()
 
     # Keep the 4 Bambu P1S printable cradle modules cleanly separated right inside the CAD!
     c_main_f = cradle_full.common(Part.makeBox(174.0, 165.0, 110.0, V(-40.0, -13.0, -1.0)))
     c_main_r = cradle_full.common(Part.makeBox(174.0, 130.0, 110.0, V(-40.0, 152.0, -1.0)))
     c_rail_f = cradle_full.common(Part.makeBox(95.0, 168.0, 110.0, V(134.0, -150.0, -1.0)))
-    c_rail_r = cradle_full.common(Part.makeBox(95.0, 185.0, 110.0, V(134.0, 18.0, -1.0)))
+    c_rail_r = cradle_full.common(Part.makeBox(95.0, 200.0, 110.0, V(134.0, 18.0, -1.0)))
 
     # Joint 2: Riser_Cradle_Front <-> Riser_Cradle_Rear (at Y = 152.0 mm -> 4x wall dovetails + 1x center top-deck dovetail + snap-clip!)
     for dx_w, z0_w, h_w in [(2.0, 0.0, 10.0), (125.0, 0.0, 10.0), (2.0, 55.0, 23.0), (125.0, 55.0, 23.0)]:
@@ -676,13 +695,13 @@ def build_v6_assembly(save_path=None):
         add_part(grp_cov_mov, "CM_Draft_Cover", "Clear Curved Draft Cover (VHB-Bonded)", cov_elev, (0.86, 0.93, 0.96), transparency=78)
 
     # -------------------------------------------------------------------------
-    # 03. Y-REACH LINEAR AXIS — NUIBBYED B0BK4JMM2K 16-PC 300 mm KIT (Z = 112.0 mm!)
+    # 03. Y-REACH LINEAR AXIS — NUIBBYED B0BK4JMM2K 16-PC 300 mm KIT (Z = 98.0 mm!)
+    #     Zero SK8/KP08 overlap; 12x M5 + 4x M4 heat-set insert mounting holes on Right_Rail_Frame!
     # -------------------------------------------------------------------------
     grp_y_fix = doc.addObject("App::Part", "Y_Axis_Fixed")
-    grp_y_fix.Label = "03a Y-Axis Fixed (B0BK4JMM2K 300 mm Kit, Z=112 mm)"
+    grp_y_fix.Label = "03a Y-Axis Fixed (B0BK4JMM2K 300 mm Kit, Real M5/M4/M3 Bolt Holes)"
     root.addObject(grp_y_fix)
 
-    ROD_XL, ROD_XR, SCREW_X = 148.0, 192.0, 170.0
     ROD_Y0 = -132.0
     ROD_LEN = 300.0
     ROD_Y1 = ROD_Y0 + ROD_LEN  # +168.0
@@ -709,25 +728,39 @@ def build_v6_assembly(save_path=None):
         return blk
 
     sk8_shapes = [
-        make_sk8_shape(ROD_XL, -125.0, RAIL_Z),
-        make_sk8_shape(ROD_XR, -125.0, RAIL_Z),
-        make_sk8_shape(ROD_XL,  159.0, RAIL_Z),
-        make_sk8_shape(ROD_XR,  159.0, RAIL_Z),
+        make_sk8_shape(ROD_XL, -108.5, RAIL_Z),
+        make_sk8_shape(ROD_XR, -108.5, RAIL_Z),
+        make_sk8_shape(ROD_XL,  145.5, RAIL_Z),
+        make_sk8_shape(ROD_XR,  145.5, RAIL_Z),
     ]
-    add_part(grp_y_fix, "SK8_Shaft_Supports", "4x SK8 Aluminum Rod Supports (B0BK4JMM2K)",
+    add_part(grp_y_fix, "SK8_Shaft_Supports", "4x SK8 Aluminum Rod Supports (M5 Bolted to Heat-Set Inserts)",
              Part.makeCompound(sk8_shapes), COL_ALU_SILVER)
 
     kp08_shapes = [
-        make_kp08_shape(SCREW_X, -128.0, RAIL_Z + 5.0),
-        make_kp08_shape(SCREW_X,  158.0, RAIL_Z + 5.0),
+        make_kp08_shape(SCREW_X, -125.5, RAIL_Z + 5.0),
+        make_kp08_shape(SCREW_X,  162.5, RAIL_Z + 5.0),
     ]
-    add_part(grp_y_fix, "KP08_Pillow_Blocks", "2x KP08 Leadscrew Bearings (B0BK4JMM2K)",
+    add_part(grp_y_fix, "KP08_Pillow_Blocks", "2x KP08 Leadscrew Bearings (M5 Bolted to Heat-Set Inserts)",
              Part.makeCompound(kp08_shapes), COL_ALU_SILVER)
 
-    # Rear NEMA 17 mounting bracket
-    n17_brkt = Part.makeBox(52.0, 12.0, 48.0, V(SCREW_X - 26.0, 176.0, RAIL_Z))
-    n17_brkt = n17_brkt.cut(Part.makeCylinder(11.5, 16.0, V(SCREW_X, 174.0, SHAFT_Z), V(0, 1, 0)))
-    add_part(grp_y_fix, "Y_NEMA17_Bracket", "Printed NEMA 17 Rear Bracket (M5 Through-Bolt)", n17_brkt, COL_PRINT_ORG)
+    # Rear NEMA 17 L-Bracket w/ bolted 4x M4 base flange + 4x REAL NEMA 17 M3 counterbored holes (31x31 mm)!
+    n17_wall = Part.makeBox(60.0, 10.0, 48.0, V(SCREW_X - 30.0, 194.0, RAIL_Z))
+    n17_base = Part.makeBox(60.0, 24.0, 6.0,  V(SCREW_X - 30.0, 180.0, RAIL_Z))
+    n17_rib_l = Part.makeBox(6.0, 14.0, 32.0, V(SCREW_X - 30.0, 180.0, RAIL_Z + 6.0))
+    n17_rib_r = Part.makeBox(6.0, 14.0, 32.0, V(SCREW_X + 24.0, 180.0, RAIL_Z + 6.0))
+    n17_brkt = n17_wall.fuse(n17_base).fuse(n17_rib_l).fuse(n17_rib_r)
+    # Center Ø23.0 mm NEMA 17 pilot bore + 4x Ø3.4 mm M3 holes (31x31 mm) + front Ø6.2 mm counterbores!
+    n17_brkt = n17_brkt.cut(Part.makeCylinder(11.5, 16.0, V(SCREW_X, 191.0, SHAFT_Z), V(0, 1, 0)))
+    for dx_17 in (-15.5, +15.5):
+        for dz_17 in (-15.5, +15.5):
+            n17_brkt = n17_brkt.cut(Part.makeCylinder(1.7, 16.0, V(SCREW_X + dx_17, 191.0, SHAFT_Z + dz_17), V(0, 1, 0)))
+            n17_brkt = n17_brkt.cut(Part.makeCylinder(3.1, 6.0,  V(SCREW_X + dx_17, 193.5, SHAFT_Z + dz_17), V(0, 1, 0)))
+    # 4x Ø4.4 mm M4 base mounting through-holes aligned with Right_Rail_Frame_R M4 heat-set inserts!
+    for bx_n in (SCREW_X - 23.0, SCREW_X + 23.0):
+        for by_n in (184.0, 198.0):
+            n17_brkt = n17_brkt.cut(Part.makeCylinder(2.2, 12.0, V(bx_n, by_n, RAIL_Z - 1.0)))
+    add_part(grp_y_fix, "Y_NEMA17_Bracket", "NEMA 17 Rear L-Bracket (4x M3 NEMA17 + 4x M4 Base Holes)",
+             n17_brkt.removeSplitter(), COL_PRINT_ORG)
 
     rods = Part.makeCompound([
         Part.makeCylinder(4.0, ROD_LEN, V(ROD_XL, ROD_Y0, SHAFT_Z), V(0, 1, 0)),
@@ -738,105 +771,197 @@ def build_v6_assembly(save_path=None):
     leadscrew = Part.makeCylinder(4.0, ROD_LEN, V(SCREW_X, ROD_Y0, SHAFT_Z), V(0, 1, 0))
     add_part(grp_y_fix, "Y_Leadscrew", "T8x300 mm Leadscrew (Uncut!)", leadscrew, COL_STEEL)
 
-    coupler = Part.makeCylinder(9.5, 25.0, V(SCREW_X, 163.0, SHAFT_Z), V(0, 1, 0))
+    coupler = Part.makeCylinder(9.5, 25.0, V(SCREW_X, 168.5, SHAFT_Z), V(0, 1, 0))
     add_part(grp_y_fix, "Y_Coupler", "5mm->8mm Flex Coupler (Included)", coupler, COL_ALU_SILVER)
 
-    y_n17 = make_nema17_shape(V(SCREW_X, 188.0, SHAFT_Z), V(0, -1, 0), body_len=38.0, shaft_len=23.5)
-    add_part(grp_y_fix, "Y_Motor_NEMA17", "Motor 1: NEMA 17 Y-Reach (SKR YM, Brushless)", y_n17, COL_STEPPER_BLK)
+    y_n17 = make_nema17_shape(V(SCREW_X, 204.0, SHAFT_Z), V(0, -1, 0), body_len=38.0, shaft_len=23.5)
+    add_part(grp_y_fix, "Y_Motor_NEMA17", "Motor 1: NEMA 17 Y-Reach (SKR YM, 4x M3 Bolted)", y_n17, COL_STEPPER_BLK)
 
     # -------------------------------------------------------------------------
-    # 04. MOVING Y-CARRIAGE + MOTOR 3 MG90S LIFT + MOTOR 4 FLAT NEMA 14 3:1 DUMP!
+    # 04. MOVING Y-CARRIAGE (MG995 SHORT-LIFT) + DIRECT-DRIVE NEMA 14 + CAPTIVE PAN CRADLE!
+    #     - Y_Carriage: 8x M4 SCS8UU holes, 4x M3 T8-nut inserts, 4x M3 MG995 bulkhead inserts + 3D 25T cam!
+    #     - Short_Lift_Block: Slotted Scotch-yoke + Direct-Drive NEMA 14 (2x c'bored M3 @ 43.84 mm, ZERO GEARS!)
+    #     - Pan_Fork + Pan_Fork_Top_Retainer: Keyed D-hub + Captive Dual C-Channel holding pan 0..170°!
     # -------------------------------------------------------------------------
     grp_y_mov = doc.addObject("App::Part", "Y_Carriage_Group")
-    grp_y_mov.Label = "04a Moving Y-Carriage (2x SCS8UU + MG90S Short-Lift)"
+    grp_y_mov.Label = "04a Moving Y-Carriage (2x SCS8UU + Full-Size MG995 Short-Lift)"
     root.addObject(grp_y_mov)
 
     def make_scs8uu_shape(rx, ry, z_ctr):
         blk = Part.makeBox(34.0, 30.0, 22.0, V(rx - 17.0, ry - 15.0, z_ctr - 11.0))
         blk = blk.cut(Part.makeCylinder(4.1, 34.0, V(rx, ry - 17.0, z_ctr), V(0, 1, 0)))
+        for sx_m4 in (-9.0, +9.0):
+            for sy_m4 in (-12.0, +12.0):
+                blk = blk.cut(Part.makeCylinder(2.0, 9.0, V(rx + sx_m4, ry + sy_m4, z_ctr + 3.0)))
         return blk
 
     scs_shapes = [
         make_scs8uu_shape(ROD_XL, PICK_Y, SHAFT_Z),
         make_scs8uu_shape(ROD_XR, PICK_Y, SHAFT_Z),
     ]
-    add_part(grp_y_mov, "SCS8UU_Bearings", "2x SCS8UU Aluminum Linear Blocks (2 spares from kit!)",
+    add_part(grp_y_mov, "SCS8UU_Bearings", "2x SCS8UU Aluminum Linear Blocks (8x M4 Bolted)",
              Part.makeCompound(scs_shapes), COL_ALU_SILVER)
 
-    # Compact low-profile Y_Carriage (bolting onto 2x SCS8UU at Z=123 mm, rising up to Z=177 mm!)
-    y_top_plate = Part.makeBox(78.0, 36.0, 8.0, V(131.0, PICK_Y - 18.0, SHAFT_Z + 11.0))  # Z = 123..131
-    y_nut_apron = Part.makeBox(26.0, 10.0, 30.0, V(SCREW_X - 13.0, PICK_Y - 18.0, SHAFT_Z - 11.0))
-    y_nut_apron = y_nut_apron.cut(Part.makeCylinder(5.2, 16.0, V(SCREW_X, PICK_Y - 21.0, SHAFT_Z), V(0, 1, 0)))
-    y_frame_b = Part.makeBox(48.0, 36.0, 44.0, V(146.0, PICK_Y - 18.0, SHAFT_Z + 19.0))  # Z = 131..175
-    y_frame_c = Part.makeBox(42.0, 24.0, 46.0, V(149.0, PICK_Y - 12.0, SHAFT_Z + 22.0))
-    y_car = y_top_plate.fuse(y_nut_apron).fuse(y_frame_b).cut(y_frame_c).removeSplitter()
-    add_part(grp_y_mov, "Y_Carriage", "Y-Carriage Plate (Bolts to 2x SCS8UU + T8 Brass Nut)", y_car, COL_PRINT_ORG)
+    # Y_Carriage with 8x counterbored M4 SCS8UU holes, 4x M3 T8-nut inserts, vertical ways & MG995 rear bulkhead!
+    MG3_X, MG3_Z = SCREW_X - 10.35, 132.5   # 166.65, 132.5 -> 25T spline dead-on SCREW_X = 177.0!
+    MG3_BULK_Y0, MG3_BULK_Y1 = PICK_Y + 15.0, PICK_Y + 21.0   # 136.0..142.0 (6.0 mm bulkhead, clears Y=133 M4 holes!)
+    MG3_Y_BASE = MG3_BULK_Y1 + 29.3                           # 171.3 mm (ears press flat against Y=142.0!)
 
-    t8_flange = Part.makeCylinder(11.0, 3.5, V(SCREW_X, PICK_Y - 21.5, SHAFT_Z), V(0, 1, 0))
-    t8_body   = Part.makeCylinder(5.1, 11.5, V(SCREW_X, PICK_Y - 21.5, SHAFT_Z), V(0, 1, 0))
-    t8_nut    = t8_flange.fuse(t8_body).cut(Part.makeCylinder(4.0, 16.0, V(SCREW_X, PICK_Y - 23.0, SHAFT_Z), V(0, 1, 0)))
-    add_part(grp_y_mov, "T8_Brass_Nut", "Brass T8 Flanged Leadscrew Nut (B0BK4JMM2K)", t8_nut, COL_BRASS_NUT)
+    y_top_plate = Part.makeBox(82.0, 44.0, 8.0, V(136.0, PICK_Y - 23.0, SHAFT_Z + 11.0))   # X=136..218, Y=98..142, Z=109..117
+    # T8 Nut Apron sits strictly IN FRONT of SCS8UU blocks (Y=98.0..105.5 -> +0.5 mm clear of SCS8UU @ Y=106!)
+    y_nut_apron = Part.makeBox(26.0, 7.5, 26.0, V(SCREW_X - 13.0, PICK_Y - 23.0, SHAFT_Z - 12.0))
+    # Rear MG995 bulkhead (6 mm thick, X=136..198, Y=136..142, Z=117..144.2)
+    y_mg_bulk   = Part.makeBox(62.0, 6.0, 27.2, V(136.0, MG3_BULK_Y0, SHAFT_Z + 19.0))
+    # Vertical box-way guide rails flanking Short_Lift_Block (X=151..157 & 197..203, Y=102..136, Z=117..144.2)
+    # + Front retainer rail (X=151..203, Y=102..106.5, Z=117..144.2 -> clears Y=109 M4 bolt holes!)
+    y_way_l = Part.makeBox(6.0, 34.0, 27.2, V(151.0, PICK_Y - 19.0, SHAFT_Z + 19.0))
+    y_way_r = Part.makeBox(6.0, 34.0, 27.2, V(197.0, PICK_Y - 19.0, SHAFT_Z + 19.0))
+    y_way_f = Part.makeBox(52.0, 4.5, 27.2, V(151.0, PICK_Y - 19.0, SHAFT_Z + 19.0))
+    y_car = y_top_plate.fuse(y_nut_apron).fuse(y_mg_bulk).fuse(y_way_l).fuse(y_way_r).fuse(y_way_f)
 
-    # Motor 3: MG90S Short-Lift Servo (4.25 mm cam -> +8.5 mm lift!)
-    m3_mg90s = make_mg90s_shape(V(170.0, PICK_Y + 34.0, SHAFT_Z + 33.0), rot_deg=(90, 0, 0))
-    add_part(grp_y_mov, "Short_Lift_MG90S", "Motor 3: MG90S Short-Lift Servo (HAT CH0)", m3_mg90s, COL_SERVO_BLUE)
+    # Cut 8x REAL M4 SCS8UU through-holes (Ø4.4 mm) + top Ø8.0 mm counterbores (18 x 24 mm exact pattern!)
+    for rx in (ROD_XL, ROD_XR):
+        for sx_m4 in (-9.0, +9.0):
+            for sy_m4 in (-12.0, +12.0):
+                y_car = y_car.cut(Part.makeCylinder(2.2, 14.0, V(rx + sx_m4, PICK_Y + sy_m4, SHAFT_Z + 9.0)))
+                y_car = y_car.cut(Part.makeCylinder(4.0, 26.0, V(rx + sx_m4, PICK_Y + sy_m4, SHAFT_Z + 15.0)))
+    # Cut T8 brass nut barrel bore (Ø10.6 mm) + 4x M3 heat-set insert bores (Ø4.2 x 6.0 mm @ Ø16 mm BCD, ±45°)!
+    y_car = y_car.cut(Part.makeCylinder(5.3, 16.0, V(SCREW_X, PICK_Y - 26.0, SHAFT_Z), V(0, 1, 0)))
+    for ang_n in (45.0, 135.0, 225.0, 315.0):
+        nx = SCREW_X + 8.0 * math.cos(math.radians(ang_n))
+        nz = SHAFT_Z + 8.0 * math.sin(math.radians(ang_n))
+        y_car = y_car.cut(Part.makeCylinder(2.1, 6.5, V(nx, PICK_Y - 23.5, nz), V(0, 1, 0)))
+    # Cut MG995 body pass-through window (41.4 x 20.6 mm) + 4x REAL M3 heat-set insert bores (Ø4.2 x 5.8 mm @ 49.5x10 mm)!
+    y_car = y_car.cut(Part.makeBox(41.4, 10.0, 20.6, V(MG3_X - 20.7, MG3_BULK_Y0 - 2.0, MG3_Z - 10.3)))
+    for dx_srv in (-24.75, +24.75):
+        for dz_srv in (-5.0, +5.0):
+            y_car = y_car.cut(Part.makeCylinder(2.1, 6.0, V(MG3_X + dx_srv, MG3_BULK_Y1 - 5.5, MG3_Z + dz_srv), V(0, 1, 0)))
+    # Clear servo nose clearance pocket in left guide way (Y=133..136)
+    y_car = y_car.cut(Part.makeBox(44.0, 6.0, 22.0, V(MG3_X - 22.0, MG3_BULK_Y0 - 3.5, MG3_Z - 11.0)))
+    add_part(grp_y_mov, "Y_Carriage", "Y-Carriage (8x M4 SCS8UU + 4x M3 T8 Inserts + 4x M3 MG995 Inserts)",
+             y_car.removeSplitter(), COL_PRINT_ORG)
 
-    # 04b. Short-Lift Moving Block + Motor 4 Flat NEMA 14 3:1 Dump
+    t8_flange = Part.makeCylinder(11.0, 3.5, V(SCREW_X, PICK_Y - 26.5, SHAFT_Z), V(0, 1, 0))
+    t8_body   = Part.makeCylinder(5.1, 11.5, V(SCREW_X, PICK_Y - 26.5, SHAFT_Z), V(0, 1, 0))
+    t8_nut    = t8_flange.fuse(t8_body).cut(Part.makeCylinder(4.0, 16.0, V(SCREW_X, PICK_Y - 28.0, SHAFT_Z), V(0, 1, 0)))
+    for ang_n in (45.0, 135.0, 225.0, 315.0):
+        nx = SCREW_X + 8.0 * math.cos(math.radians(ang_n))
+        nz = SHAFT_Z + 8.0 * math.sin(math.radians(ang_n))
+        t8_nut = t8_nut.cut(Part.makeCylinder(1.75, 6.0, V(nx, PICK_Y - 27.5, nz), V(0, 1, 0)))
+    add_part(grp_y_mov, "T8_Brass_Nut", "Brass T8 Flanged Leadscrew Nut (4x M3 Bolted)", t8_nut, COL_BRASS_NUT)
+
+    # Motor 3: Full-Size MG995 Short-Lift Servo (4x M3 bolted into Y_Carriage heat-set inserts!)
+    m3_mg995 = make_mg995_shape(V(MG3_X, MG3_Y_BASE, MG3_Z), rot_deg=(90, 0, 0))
+    add_part(grp_y_mov, "Short_Lift_MG995", "Motor 3: MG995 High-Torque Short-Lift Servo (HAT CH0, 4x M3)", m3_mg995, COL_SERVO_BLUE)
+
+    # Real 3D 4.25 mm MG995 25T Scotch-Yoke Lift Cam (Ø4.0 mm pin -> +8.5 mm vertical pan lift!)
+    lcam_r = 4.25
+    lc_hub = Part.makeCylinder(5.5, 4.0, V(0, 0, 0), V(0, -1, 0))
+    lc_tip = Part.makeCylinder(3.2, 4.0, V(lcam_r, 0, 0), V(0, -1, 0))
+    lc_web = Part.makeBox(lcam_r, 4.0, 6.4, V(0, -4.0, -3.2))
+    lc_pin = Part.makeCylinder(2.0, 5.5, V(lcam_r, -4.0, 0), V(0, -1, 0))
+    lc_shp = lc_hub.fuse(lc_tip).fuse(lc_web).fuse(lc_pin).removeSplitter()
+    lc_shp = lc_shp.cut(Part.makeCylinder(3.05, 2.75, V(0, 0.05, 0), V(0, -1, 0)))   # Ø6.1 mm 25T spline socket
+    lc_shp = lc_shp.cut(Part.makeCylinder(1.65, 6.0, V(0, 1.0, 0), V(0, -1, 0)))      # M3 spline retaining screw hole
+    add_part(grp_y_mov, "Short_Lift_Cam", "MG995 25T 4.25 mm Scotch-Yoke Lift Cam (Ø4.0 Pin)", lc_shp, COL_PRINT_BLUE)
+
+    # 04b. Short-Lift Moving Block + Direct-Drive Motor 4 Flat NEMA 14 (ZERO GEARS! Real Bolt Holes!)
     grp_lift = doc.addObject("App::Part", "Short_Lift_Moving")
-    grp_lift.Label = "04b Short-Lift Block & Motor 4 Flat NEMA 14 (3:1 Dump)"
+    grp_lift.Label = "04b Short-Lift Block & Direct-Drive Motor 4 NEMA 14 (ZERO GEARS!)"
     grp_y_mov.addObject(grp_lift)
 
-    PIV_Z = P["Fork_Pivot_Z"]   # 171.0 mm
-    N14_Z = PIV_Z + 24.0        # 195.0 mm (24.0 mm exact 12T->36T center distance!)
-    sl_stem  = Part.makeBox(36.0, 22.0, 30.0, V(152.0, PICK_Y - 11.0, PIV_Z - 26.0))
-    sl_head  = Part.makeBox(24.0, 54.0, 36.0, V(158.0, PICK_Y - 27.0, PIV_Z - 11.0))
-    sl_up    = Part.makeBox(10.0, 54.0, 24.0, V(165.0, PICK_Y - 27.0, PIV_Z + 19.0))
-    sl_stop  = Part.makeBox(14.0, 10.0, 8.0, V(146.0, PICK_Y - 27.0, PIV_Z - 12.0))
-    sl_blk   = sl_stem.fuse(sl_head).fuse(sl_up).fuse(sl_stop).removeSplitter()
-    sl_blk   = sl_blk.cut(Part.makeCylinder(11.1, 10.0, V(157.0, PICK_Y, PIV_Z), V(1, 0, 0)))
-    sl_blk   = sl_blk.cut(Part.makeCylinder(5.0, 30.0, V(155.0, PICK_Y, PIV_Z), V(1, 0, 0)))
-    sl_blk   = sl_blk.cut(Part.makeCylinder(11.2, 16.0, V(163.0, PICK_Y, N14_Z), V(1, 0, 0)))
-    add_part(grp_lift, "Short_Lift_Block", "Short-Lift Block (608ZZ + NEMA 14 3:1 Mount + 0° Stop)", sl_blk, COL_PRINT_ORG)
+    PIV_Z = P["Fork_Pivot_Z"]   # 178.0 mm (Direct-Drive NEMA 14 axis -> clears Lyman funnel 0..170°!)
+    N14_FACE_X = 176.0          # NEMA 14 front face bolts flush against X = 176.0; shaft extends -X to 161.0!
+    # Lower slide block (X = 157.3..196.7, Y = 106.8..126.0, Z = 117.5..148.0) w/ REAL 11x4.4 mm Scotch-yoke slot!
+    sl_yoke   = Part.makeBox(39.4, 5.5, 29.0, V(157.3, PICK_Y - 0.5, 117.5))          # Y = 120.5..126.0, Z = 117.5..146.5
+    sl_side_l = Part.makeBox(6.0, 19.2, 29.0, V(157.3, PICK_Y - 14.2, 117.5))         # Left guide rail Y = 106.8..126.0
+    sl_side_r = Part.makeBox(6.0, 19.2, 29.0, V(190.7, PICK_Y - 14.2, 117.5))         # Right guide rail Y = 106.8..126.0
+    sl_top_pl = Part.makeBox(39.4, 19.2, 5.0, V(157.3, PICK_Y - 14.2, 144.8))         # Tie deck at Z = 144.8..149.8 (+0.6 above Y_Car!)
+    # Direct-Drive NEMA 14 vertical mounting flange (4.5 mm thick @ X = 171.5..176.0, Y = PICK_Y ± 28, Z = 144.8..198.0)
+    sl_n14_fl = Part.makeBox(4.5, 56.0, 53.2, V(N14_FACE_X - 4.5, PICK_Y - 28.0, 144.8))
+    # Gusset ribs strictly on -X side of flange (X = 160.0..171.5 -> NEVER touch NEMA 14 body at X > 176!)
+    sl_gus_f  = Part.makeBox(11.5, 6.0, 22.0, V(160.0, PICK_Y - 28.0, 144.8))
+    sl_gus_r  = Part.makeBox(11.5, 6.0, 22.0, V(160.0, PICK_Y + 22.0, 144.8))
+    sl_blk = sl_yoke.fuse(sl_side_l).fuse(sl_side_r).fuse(sl_top_pl).fuse(sl_n14_fl).fuse(sl_gus_f).fuse(sl_gus_r)
+    # Cut REAL 11.0 x 4.4 mm horizontal Scotch-yoke slot for MG995 4.25 mm cam Ø4.0 pin (Z=126.05..130.45, X=174.0..185.0)!
+    sl_blk = sl_blk.cut(Part.makeBox(11.0, 8.0, 4.4, V(SCREW_X - 3.0, PICK_Y - 1.5, 126.05)))
+    # Cut NEMA 14 center Ø23.0 mm pilot bore + 2x REAL counterbored M3 holes @ exact 43.84 mm spacing (Y = PICK_Y ± 21.92)!
+    sl_blk = sl_blk.cut(Part.makeCylinder(11.5, 10.0, V(N14_FACE_X - 7.0, PICK_Y, PIV_Z), V(1, 0, 0)))
+    for dy_14 in (-21.92, +21.92):
+        sl_blk = sl_blk.cut(Part.makeCylinder(1.7, 10.0, V(N14_FACE_X - 7.0, PICK_Y + dy_14, PIV_Z), V(1, 0, 0)))   # Ø3.4 M3 clear
+        sl_blk = sl_blk.cut(Part.makeCylinder(3.1, 3.0,  V(N14_FACE_X - 5.2, PICK_Y + dy_14, PIV_Z), V(1, 0, 0)))   # Ø6.2 c'bore!
+    add_part(grp_lift, "Short_Lift_Block", "Short-Lift Block (Slotted MG995 Yoke + Direct-Drive NEMA 14 Mount)",
+             sl_blk.removeSplitter(), COL_PRINT_ORG)
 
-    m4_n14 = make_nema14_round_shape(V(175.0, PICK_Y, N14_Z), V(-1, 0, 0), ear_angle_deg=0.0, body_len=14.95, shaft_len=15.0)
-    add_part(grp_lift, "Dump_Motor_NEMA14", "Motor 4: 0.9 deg NEMA 14 Round Dump (SKR EM, 3:1)", m4_n14, COL_STEPPER_BLK)
+    # Motor 4: YEJMKJ 0.9 deg NEMA 14 Round Pancake — 1:1 DIRECT DRIVE (ears along ±Y @ 43.84 mm!)
+    m4_n14 = make_nema14_round_shape(V(N14_FACE_X, PICK_Y, PIV_Z), V(-1, 0, 0), ear_angle_deg=90.0, body_len=14.95, shaft_len=15.0)
+    add_part(grp_lift, "Dump_Motor_NEMA14", "Motor 4: Direct-Drive 0.9° NEMA 14 Dump (SKR EM, 2x M3 @ 43.84)",
+             m4_n14, COL_STEPPER_BLK)
 
-    grp_dpin = doc.addObject("App::Part", "Dump_Pinion_Group")
-    grp_dpin.Label = "04c Dump Drive Pinion (12T)"
-    grp_lift.addObject(grp_dpin)
-    d_pin = make_spur_gear_visual(V(152.5, PICK_Y, N14_Z), V(1, 0, 0), pitch_r=5.8, teeth=12, thick=6.0, bore_r=2.6, rot_deg=15.0)
-    add_part(grp_dpin, "Dump_Gear_12T", "Dump Drive Pinion (12T mod 1.0)", d_pin, COL_PRINT_BLUE)
-
-    # 04d. Rotating C-Jaw Pan Fork + 36T Bull Gear (Sized for REAL 88x60.5x17.5 RCBS Pan!)
+    # 04d. Direct-Drive Captive C-Channel Pan Cradle (Pan_Fork + Bolt-On Pan_Fork_Top_Retainer!)
+    #      Keyed D-shaft hub mounts directly to NEMA 14 (with M3 heat-set insert set-screw!).
+    #      Captures the real 88x60.7x17.5 mm RCBS pan on BOTTOM, TOP, ±X SPOUTS, & -Y THUMB TAB across 0..+170°!
     grp_fork = doc.addObject("App::Part", "Fork_Rotor_Group")
-    grp_fork.Label = "04d Rotating C-Jaw Pan Fork + 36T Bull Gear (3:1)"
+    grp_fork.Label = "04c Direct-Drive Captive Pan Cradle (D-Hub + Bolt-On Top Retainer)"
     grp_lift.addObject(grp_fork)
 
-    fork_shaft = Part.makeCylinder(4.0, 26.0, V(152.0, PICK_Y, PIV_Z), V(1, 0, 0))
-    bull36     = make_spur_gear_visual(V(152.5, PICK_Y, PIV_Z), V(1, 0, 0), pitch_r=17.5, teeth=36, thick=6.0, bore_r=0.0)
-    # Side beam connects shaft to rear crossbar cleanly outside pan!
-    beam_r = Part.makeBox(26.0, 10.0, 10.0, V(126.0, PICK_Y - 5.0, PIV_Z - 5.0))
-    # Rear crossbar sits at Y = PICK_Y + 26..34 (clears Ø49.4 bowl R=24.7 by 1.3 mm!), high enough above platen!
-    # Wait: tines sit at X = CX - 34..-28 and CX + 28..+34 (56 mm inner gap -> clears Ø53.5 platen R=26.75 by 1.25 mm!)
-    # and cradle BOTH +/-X spout wings (which extend out to CX +/- 44 mm at Z = 165..173.5 mm!)
-    # Tines sit at X = CX +/- 29..35 (58 mm inner gap -> clears Ø53.5 platen by 2.25 mm/side!)
-    # and Z = Z_CM + 64.5..68.0 (strictly clear under the +/-X spout undersides on insertion!)
-    tine_z0 = Z_CM + 64.5
-    tine_h  = 3.5
-    crossbar = Part.makeBox(106.0, 6.0, 7.0, V(CX - 35.0, PICK_Y - 44.0, tine_z0 - 0.5))
-    arm_side = Part.makeBox(8.0, 48.0, 11.0, V(126.0, PICK_Y - 44.0, tine_z0 - 0.5))
-    tine_l = Part.makeBox(6.0, 56.0, tine_h, V(CX - 35.0, PICK_Y - 38.0, tine_z0))
-    tine_r = Part.makeBox(6.0, 56.0, tine_h, V(CX + 29.0, PICK_Y - 38.0, tine_z0))
-    tip_l  = Part.makeBox(6.0, 5.0, 6.5, V(CX - 35.0, PICK_Y + 13.0, tine_z0))
-    tip_r  = Part.makeBox(6.0, 5.0, 6.5, V(CX + 29.0, PICK_Y + 13.0, tine_z0))
-    arm_up = Part.makeBox(8.0, 10.0, PIV_Z - tine_z0 + 6.0, V(126.0, PICK_Y - 5.0, tine_z0 - 1.0))
-    pan_fork = fork_shaft.fuse(bull36).fuse(beam_r).fuse(arm_up).fuse(arm_side).fuse(crossbar).fuse(tine_l).fuse(tine_r).fuse(tip_l).fuse(tip_r).removeSplitter()
-    add_part(grp_fork, "Pan_Fork", "Two-Tine C-Jaw Fork + Integral 36T Gear (For Real 88mm Pan)", pan_fork, COL_PRINT_BLUE)
+    # 1. Direct-Drive D-Shaft Hub (X = 160.5..170.5, +1.0 mm clear of Short_Lift_Block @ 171.5!)
+    hub_cyl  = Part.makeCylinder(11.0, 10.0, V(160.5, PICK_Y, PIV_Z), V(1, 0, 0))
+    # Horizontal shaft arm on pivot axis (Y = PICK_Y-5..+5, Z = PIV_Z-5..+5) + vertical drop strut to right cheek!
+    beam_r   = Part.makeBox(54.0, 10.0, 10.0, V(109.5, PICK_Y - 5.0, PIV_Z - 5.0))
+    drop_r   = Part.makeBox(4.5, 10.0, PIV_Z - 160.0 + 4.0, V(CX + 45.0, PICK_Y - 5.0, 160.0))  # Cleanly outside retainer (+X=108.5..113)
+    # Left & Right Outer Vertical Cheeks (X = CX-49.5..-45 & CX+45..+49.5 -> 90 mm inner span clears 88 mm spouts!)
+    # Spans Y = PICK_Y - 26 .. PICK_Y + 15 (95..136 mm -> tightly hugs pan spouts without oversized front sweep!)
+    tine_z0 = Z_CM + 65.0          # 143.0 mm (+1.0 mm above platen @ 142.0!)
+    ret_z0  = Z_CM + 83.2          # 161.2 mm (+1.7 mm above pan top rim @ 159.5!)
+    cheek_h = ret_z0 - tine_z0     # 18.2 mm
+    y_crad0, y_crad1 = PICK_Y - 26.0, PICK_Y + 15.0   # 95.0 .. 136.0 mm (cheeks & lower spout shelves)
+    y_front_bar      = PICK_Y - 39.5                   # 81.5 .. 85.0 mm (slim high-clearance thumb-tab crossbar @ Z=155..161.2!)
+    cheek_l  = Part.makeBox(4.5, y_crad1 - y_crad0, cheek_h, V(CX - 49.5, y_crad0, tine_z0))
+    cheek_r  = Part.makeBox(4.5, y_crad1 - y_crad0, cheek_h, V(CX + 45.0, y_crad0, tine_z0))
+    # Upper cheek extensions reaching forward at Z = 155.0..161.2 (high-clearance above Lyman funnel!) to tie front thumb-tab bar!
+    ext_l    = Part.makeBox(4.5, y_crad0 - y_front_bar + 2.0, ret_z0 - 155.0, V(CX - 49.5, y_front_bar, 155.0))
+    ext_r    = Part.makeBox(4.5, y_crad0 - y_front_bar + 2.0, ret_z0 - 155.0, V(CX + 45.0, y_front_bar, 155.0))
+    # Left & Right Lower Spout Shelves (inner gap 59 mm -> X = CX ± 29.5 .. 45.0, Z = 143.0..146.5)
+    shelf_l  = Part.makeBox(16.0, y_crad1 - y_crad0, 3.5, V(CX - 45.5, y_crad0, tine_z0))
+    shelf_r  = Part.makeBox(16.0, y_crad1 - y_crad0, 3.5, V(CX + 29.5, y_crad0, tine_z0))
+    # Slim high-clearance front -Y crossbar (Y = 81.5..85.0, Z = 155.0..161.2 -> NEVER dips into funnel during 45..135° sweep!)
+    crossbar = Part.makeBox(99.0, 3.5, ret_z0 - 155.0, V(CX - 49.5, y_front_bar, 155.0))
+    tab_bot  = Part.makeBox(30.0, 6.5, 2.5, V(CX - 15.0, y_front_bar + 3.0, 155.0))
+    pan_fork = hub_cyl.fuse(beam_r).fuse(drop_r).fuse(cheek_l).fuse(cheek_r).fuse(ext_l).fuse(ext_r).fuse(shelf_l).fuse(shelf_r).fuse(crossbar).fuse(tab_bot)
+    # Cut keyed Direct-Drive D-shaft bore (Ø5.20 mm, D-flat on +Y at PICK_Y + 2.15 mm!) + M3 heat-set insert set-screw bore!
+    d_hub_bore = Part.makeCylinder(2.60, 12.0, V(160.0, PICK_Y, PIV_Z), V(1, 0, 0)).cut(
+                 Part.makeBox(14.0, 4.0, 8.0, V(159.0, PICK_Y + 2.15, PIV_Z - 4.0)))
+    pan_fork = pan_fork.cut(d_hub_bore)
+    pan_fork = pan_fork.cut(Part.makeCylinder(2.1, 10.0, V(165.5, PICK_Y + 2.2, PIV_Z), V(0, 1, 0)))
+    # Cut 4x M3 heat-set insert bores (Ø4.2 x 6.0 mm) in top of Left & Right cheeks (Z = 155.2..161.2) for Top Retainer!
+    # Rear-right bolt sits at y_crad1 - 4.5 (131.5) cleanly clear of drop_r (Y = 116..126)!
+    ret_bolt_xy = [
+        (CX - 47.25, y_crad0 + 4.5), (CX - 47.25, y_crad1 - 4.5),
+        (CX + 47.25, y_crad0 + 4.5), (CX + 47.25, y_crad1 - 4.5),
+    ]
+    for rx_b, ry_b in ret_bolt_xy:
+        pan_fork = pan_fork.cut(Part.makeCylinder(2.1, 6.5, V(rx_b, ry_b, ret_z0 - 6.0)))
+    add_part(grp_fork, "Pan_Fork", "Direct-Drive Captive Pan Cradle (D-Hub + 4x M3 Inserts, ZERO GEARS!)",
+             pan_fork.removeSplitter(), COL_PRINT_BLUE)
+
+    # 2. Bolt-On Flat Upper Pan Retainer Plate (Z = 161.2..164.7 -> 100% SUPPORT-FREE flat print!)
+    #    Overhangs BOTH ±X spouts (X = CX ± 28.5..49.5) AND front -Y thumb tab (Y = 81.5..91.0); clear of drop_r @ X=108.5..113, Y=116..126!
+    ret_l = Part.makeBox(21.0, y_crad1 - y_front_bar, 3.5, V(CX - 49.5, y_front_bar, ret_z0))
+    ret_r = Part.makeBox(21.0, y_crad1 - y_front_bar, 3.5, V(CX + 28.5, y_front_bar, ret_z0))
+    ret_f = Part.makeBox(99.0, 9.5, 3.5, V(CX - 49.5, y_front_bar, ret_z0))
+    ret_plate = ret_l.fuse(ret_r).fuse(ret_f)
+    # Relief notch on right cheek edge around drop_r (X = 108.3..113.5, Y = 115.7..126.3) so Pan_Fork & Top Retainer have 0.000 mm3 overlap!
+    ret_plate = ret_plate.cut(Part.makeBox(6.0, 10.6, 6.0, V(CX + 44.8, PICK_Y - 5.3, ret_z0 - 1.0)))
+    for rx_b, ry_b in ret_bolt_xy:
+        ret_plate = ret_plate.cut(Part.makeCylinder(1.7, 6.0, V(rx_b, ry_b, ret_z0 - 1.0)))  # Ø3.4 mm M3 through-holes!
+    add_part(grp_fork, "Pan_Fork_Top_Retainer", "Captive Pan Top Retainer Plate (4x M3 Bolted, Locks Pan 0..170°!)",
+             ret_plate.removeSplitter(), COL_PRINT_ORG)
 
     if pan_shape is not None:
         pan_carried = pan_shape.copy()
         pan_carried.translate(V(0, 0, Z_CM))
-        obj_p = add_part(grp_fork, "Carried_Powder_Pan", "RCBS Stainless Pan (Carried in Fork)", pan_carried, (0.85, 0.87, 0.89))
+        obj_p = add_part(grp_fork, "Carried_Powder_Pan", "RCBS Stainless Pan (Captured in Cradle)", pan_carried, (0.85, 0.87, 0.89))
         if HAS_GUI and obj_p.ViewObject:
             obj_p.ViewObject.Visibility = False
 
@@ -1206,7 +1331,7 @@ def build_v6_assembly(save_path=None):
     add_part(grp_wire, "Harness_M2_Cover_NEMA17", "Route 2: Motor 2 NEMA 17 -> SKR ZAM", w_m2, COL_WIRE_STEP)
 
     w_car_loom = make_wire_pipe([
-        V(186.0, DUMP_Y, N14_Z - 14.0), V(206.0, DUMP_Y + 8.0, 130.0), V(214.0, 24.0, 96.0),
+        V(192.0, DUMP_Y, PIV_Z - 14.0), V(212.0, DUMP_Y + 8.0, 130.0), V(220.0, 24.0, 96.0),
         V(194.0, 74.0, 60.0), V(136.0, 74.0, 44.0), V(106.0, 74.0, 24.0), V(94.0, 48.0, 20.0),
     ], radius=2.6)
     add_part(grp_wire, "Harness_M3M4_Carriage_Loom", "Route 3: Moving Carriage Braided Loom (M4->EM, M3->CH0)", w_car_loom, COL_WIRE_SERVO)
@@ -1277,13 +1402,16 @@ def apply_v6_state(doc, cov_z=0.0, y_off=-193.0, z_lift=0.0, dump_deg=0.0,
 
     y_mov.Placement = App.Placement(V(0, y_off, 0), App.Rotation())
     lift_mov.Placement = App.Placement(V(0, 0, z_lift), App.Rotation())
+    lift_cam = doc.getObject("Short_Lift_Cam")
+    if lift_cam:
+        lcam_c = V(177.0, P["Pick_Center_Y"] + 10.0, 132.5)  # MG995 25T spline base (Y=131..127 arm, 127..121.5 Ø4 pin!)
+        ls_val = max(-1.0, min(1.0, (z_lift - 4.25) / 4.25))
+        lphi_deg = math.degrees(math.asin(ls_val))
+        lift_cam.Placement = App.Placement(lcam_c, App.Rotation(V(0, 1, 0), -lphi_deg))
     pivot = V(P["Center_X"], P["Pick_Center_Y"], P["Fork_Pivot_Z"])
-    R_fork = App.Rotation(V(1, 0, 0), -dump_deg)
+    # Positive +dump_deg tilts pan forward toward -Y (into closed front crossbar & thumb-tab capture slot!)
+    R_fork = App.Rotation(V(1, 0, 0), +dump_deg)
     fork_rot.Placement = App.Placement(pivot - R_fork.multVec(pivot), R_fork)
-    if dump_p12:
-        pc_d = V(170.0 - 17.5, P["Pick_Center_Y"], P["Fork_Pivot_Z"] + 24.0)
-        R_d = App.Rotation(V(1, 0, 0), 3.0 * dump_deg)
-        dump_p12.Placement = App.Placement(pc_d - R_d.multVec(pc_d), R_d)
 
     if pan_scale and pan_carry and HAS_GUI:
         pan_scale.ViewObject.Visibility = not carry

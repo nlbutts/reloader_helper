@@ -39,14 +39,14 @@ Clone this repo and you can slice and print immediately:
 ## Hardware Architecture (Rev 6.0)
 
 - **Controller & Host:** Raspberry Pi 4/5 + Waveshare 16-Ch PCA9685 Servo HAT (`I²C 0x40`, 6–12 V VIN max) + **BIGTREETECH SKR Mini E3 V3.0** running Klipper (`kinematics: none` + `[manual_stepper]`).
-- **Actuators (4 Silent `TMC2209` Steppers + 1 `MG90S` + 1 Full-Size `MG995`):**
-  - **Motor 1 (Y-Reach, `SKR YM` + `Y-DIAG`):** `STEPPERONLINE 17HE15-1504S` NEMA 17 + uncut **NUIBBYED `B0BK4JMM2K` 300 mm linear kit** (`2× Ø8×300 mm` rods, `T8×300` leadscrew, `4× SK8`, `2× SCS8UU` + 2 spares, `2× KP08`).
+- **Actuators (4 Silent `TMC2209` Steppers + 2 Full-Size `MG995` High-Torque Servos):**
+  - **Motor 1 (Y-Reach, `SKR YM` + `Y-DIAG`):** `STEPPERONLINE 17HE15-1504S` NEMA 17 (`4× M3` in `Y_NEMA17_Bracket`, bolted via `4× M4` heat-set inserts) + uncut **NUIBBYED `B0BK4JMM2K` 300 mm linear kit** (`4× SK8` + `2× KP08` bolted via `12× M5` heat-set inserts in `Right_Rail_Frame`; `2× SCS8UU` bolted via `8× M4` & `T8` nut via `4× M3` heat-set inserts in `Y_Carriage`).
   - **Motor 2 (VHB Cover Lifter, `SKR ZAM` + `Z-DIAG`):** `STEPPERONLINE 17HE15-1504S` NEMA 17 + `Ø24 mm` 16T rack-and-pinion (`+60 mm` lift).
-  - **Motor 3 (Pan Short-Lift, `HAT CH 0`):** `MG90S` micro servo + `4.25 mm` Scotch-yoke cam (`+8.5 mm` lift, 26× torque margin).
-  - **Motor 4 (170° Pan Dump, `SKR EM` + `E0-DIAG`):** Flat `YEJMKJ 0.9°` NEMA 14 Round + 3:1 (`12T→36T`) printed gears + `608ZZ` + `0.0°` hard rest-stop.
-  - **Motor 5 (12-Station Carousel, `SKR XM`):** **1:1 Direct-Drive** `YEJMKJ 0.9°` NEMA 14 Round bolted via `2×` counterbored M3 screws (`43.84 mm` spacing) into closed-bottom dual-caliber wheels (zero sliding friction, zero gears, D-shaft keyed hub + captive M3 set-screw nut slot) + **HiLetgo `3144E` Hall sensor (`B01NBE2XIR`)** on `X-STOP (PC0)` (`^!PC0`, active-LOW, `rotation_distance: 360`).
+  - **Motor 3 (Pan Short-Lift, `HAT CH 0`):** Full-size **`MG995`** bolted to `Y_Carriage` (`4× M3` heat-set inserts @ `49.5 × 10 mm`) + `4.25 mm` `25T` Scotch-yoke cam (`Ø4.0 mm` pin) driving `Short_Lift_Block`'s slotted yoke (`+8.5 mm` vertical lift).
+  - **Motor 4 (170° Pan Dump, `SKR EM` + `E0-DIAG`):** **1:1 Direct-Drive** `YEJMKJ 0.9°` NEMA 14 Round (`2×` counterbored M3 @ `43.84 mm` in `Short_Lift_Block`, ZERO dump gears!) coupled via keyed D-shaft hub + M3 heat-set set-screw directly to the **Captive Dual C-Channel Pan Cradle** (`Pan_Fork` + `4× M3` bolt-on `Pan_Fork_Top_Retainer` locking the pan on top, bottom, `±X` spouts & `-Y` thumb tab across `0°..170°`).
+  - **Motor 5 (12-Station Carousel, `SKR XM`):** **1:1 Direct-Drive** `YEJMKJ 0.9°` NEMA 14 Round bolted via `2×` counterbored M3 screws (`43.84 mm` spacing) into closed-bottom dual-caliber wheels (zero sliding friction, zero gears, D-shaft keyed hub + captive M3 set-screw nut slot) + **HiLetgo `3144E` Hall sensor (`B01NBE2XIR`)** (`1.25 mm` thin-roof pocket over `Deryun Ø4×2 mm` magnet `B081JVR49B`).
   - **Motor 6 (Case Elevator, `HAT CH 1`):** Full-size **`MG995`** high-torque metal-gear servo bolted to an external rear `5 mm` bulkhead (`4×` M3 bolts @ `49.5 × 10 mm` + `4×` molded captive M3 hex-nut pockets, 100% open rear screwdriver access) + `6.5 mm` `25T` eccentric cam (`Ø4.0 mm` drive pin) + universal `Ø7.2 mm` slotted Scotch-yoke plunger (`+8.0 mm` lift for 6.5 CM into `.25/6.5mm` insert; `+12.0 mm` lift for `.223` into `.22` insert).
-- **Zero Heat-Set Inserts Required:** Standard M2/M2.5/M3/M4/M5 bolts & hex nuts, built-in `SCS8UU`/motor threads, drop-in M3 captive nut slots in gear hubs, and direct PETG pilot holes for PCBs/servos.
+- **Hardware & Fasteners:** Standard brass heat-set inserts (**M5** `Ø6.4` for `SK8`/`KP08` rails, **M4** `Ø5.6` for `Y_NEMA17_Bracket`, **M3** `Ø4.2` for `T8` nut, `MG995` short-lift, `Pan_Fork` D-hub set-screw & top pan retainer), plus snap-together dovetails & PLA `45°` V-bead cantilever snap-clips uniting the desk skeleton, all 4 cradles, carousel housing, and start pod!
 
 ---
 
