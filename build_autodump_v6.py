@@ -65,18 +65,18 @@ V6_PARAMS = {
     "Lyman_Insert_OD":     22.9,    # Knurled orange anodized `.25/6.5mm` & `.22` insert OD
     "Lyman_Insert_H":       7.5,    # Protrusion below aluminum stem -> total 65.5 mm
     "Funnel_Bottom_Z":     76.0,    # Bottom face of orange insert (top mouth = 76.0 + 65.5 = 141.5 mm!)
-    # Desk-level Direct-Drive Dual-Caliber 12-Station Rotary Carousel (ZERO GEARS! Real Mounting Holes!)
-    "Carousel_Deck_Z":     22.0,    # Top of housing at Z=22.0 mm; wheel floor Z=22.4..24.4 -> brass at Z=24.4!
-    "Carousel_Brass_Z":    24.4,    # Brass base rests ON the rotating wheel floor (ZERO sliding friction!)
+    # Desk-level Direct-Drive Dual-Caliber 12-Station Rotary Carousel (ZERO GEARS! MG995 + Real Bolt Holes!)
+    "Carousel_Deck_Z":     23.0,    # Top of housing at Z=23.0 mm (fits full-size MG995 on its side!); wheel Z=23.4..49.4
+    "Carousel_Brass_Z":    25.0,    # Brass rests on 1.6 mm wheel floor (ZERO sliding friction; +2.23 mm clear under funnel!)
     "Carousel_Center_X":   63.5,
     "Carousel_Center_Y": -130.0,
     "Carousel_Radius":     58.0,    # Station 0 directly under Dump_Center_Y = -72.0!
     "Carousel_Stations":     12,
     "Carousel_OD":        138.0,
-    "Carousel_Wheel_H":    26.0,    # Z = 22.4 .. 48.4 mm (incl. 2.0 mm integral bottom floor)
+    "Carousel_Wheel_H":    26.0,    # Z = 23.4 .. 49.4 mm (incl. 1.6 mm integral bottom floor)
     "Plunger_OD":           7.2,    # Universal Ø7.2 mm plunger fits BOTH Ø9.8 (6.5CM) & Ø8.0 (.223) floor holes!
-    "Case_Lift_65CM":       8.6,    # Raises 6.5 CM (73.17 -> 81.77 mm) = 5.8 mm inside .25/6.5mm Lyman insert!
-    "Case_Lift_223":       12.6,    # Raises .223  (69.10 -> 81.70 mm) = 5.7 mm inside .22 Lyman insert!
+    "Case_Lift_65CM":       8.0,    # Raises 6.5 CM (73.77 -> 81.77 mm) = 5.8 mm inside .25/6.5mm Lyman insert!
+    "Case_Lift_223":       12.0,    # Raises .223  (69.70 -> 81.70 mm) = 5.7 mm inside .22 Lyman insert!
     # Front-Left Compact Enable/Disable Pod (ONLY STARELO B09BKW2QDR 12 mm Blue-LED Switch; NO E-Stop!)
     "Start_Btn_X":        -20.0,
     "Start_Btn_Y":       -176.0,
@@ -131,6 +131,37 @@ def make_mg90s_shape(pos, rot_deg=(0, 0, 0)):
     rx, ry, rz = rot_deg
     shp.Placement = App.Placement(pos, App.Rotation(rz, ry, rx))
     return shp
+
+
+def make_mg995_shape(pos, rot_deg=(0, 0, 0)):
+    """Exact TowerPro MG995 full-size metal-gear servo: 40.7x20.0x37.0 body, 54.0 mm ears (4x Ø4.2 holes @ 49.5x10 mm), 25T spline."""
+    body = Part.makeBox(40.7, 20.0, 37.0, V(-20.35, -10.0, 0.0))
+    ears = Part.makeBox(54.0, 20.0, 2.5, V(-27.0, -10.0, 26.8))
+    for ex in (-24.75, +24.75):
+        for ey in (-5.0, +5.0):
+            ears = ears.cut(Part.makeCylinder(2.1, 4.0, V(ex, ey, 26.0)))
+    # 25T Futaba-standard output shaft offset +10.35 mm from center (10.0 mm from +X case edge)
+    gear_boss = Part.makeCylinder(6.0, 2.0, V(+10.35, 0.0, 37.0))
+    spline = Part.makeCylinder(2.95, 3.9, V(+10.35, 0.0, 39.0))
+    shp = body.fuse(ears).fuse(gear_boss).fuse(spline).removeSplitter()
+    rx, ry, rz = rot_deg
+    shp.Placement = App.Placement(pos, App.Rotation(rz, ry, rx))
+    return shp
+
+
+def make_hex_prism(flat_to_flat, depth, origin, axis_dir):
+    """Regular hexagonal prism for captive M3 hex-nut pockets (flat faces perpendicular to X)."""
+    r_circ = flat_to_flat / math.sqrt(3.0)
+    pts = []
+    for i in range(6):
+        ang = math.radians(i * 60.0 + 30.0)  # +30 deg puts vertical flats at +/-X = +/-flat_to_flat/2!
+        pts.append(V(r_circ * math.cos(ang), r_circ * math.sin(ang), 0.0))
+    pts.append(pts[0])
+    face = Part.Face(Part.makePolygon(pts))
+    prism = face.extrude(V(0, 0, depth))
+    rot = App.Rotation(V(0, 0, 1), axis_dir)
+    prism.Placement = App.Placement(origin, rot)
+    return prism
 
 
 def make_nema17_shape(face_center, shaft_dir, body_len=38.0, shaft_len=23.5):
@@ -320,9 +351,9 @@ def build_v6_assembly(save_path=None):
     sf_join  = Part.makeBox(240.0, 12.0, SKEL_H, V(-34.0, 28.0, 0.0))
     sf_ring  = Part.makeCylinder(71.0, SKEL_H, V(CAR_X, CAR_Y, 0.0))
     skel_f = sf_left.fuse(sf_right).fuse(sf_front).fuse(sf_mid1).fuse(sf_mid2).fuse(sf_join).fuse(sf_ring)
-    # Keyed 0.25 mm slip-fit cutouts for Carousel (+ rear elev lobe), Compact Switch Pod, Riser Front, Rail Piers, Tray!
+    # Keyed 0.25 mm slip-fit cutouts for Carousel (+ rear MG995 bulkhead lobe), Compact Switch Pod, Riser Front, Rail Piers, Tray!
     skel_f = skel_f.cut(Part.makeCylinder(64.25, SKEL_H + 2.0, V(CAR_X, CAR_Y, -1.0)))
-    skel_f = skel_f.cut(Part.makeBox(68.5, 36.5, SKEL_H + 2.0, V(CX - 20.25, DUMP_Y - 16.25, -1.0)))
+    skel_f = skel_f.cut(Part.makeBox(65.0, 33.5, SKEL_H + 2.0, V(31.75, -88.25, -1.0)))          # Rear MG995 Bulkhead Lobe!
     skel_f = skel_f.cut(Part.makeBox(28.5, 32.5, SKEL_H + 2.0, V(-34.25, -192.25, -1.0)))    # Compact 28x32 Switch Pod!
     skel_f = skel_f.cut(Part.makeBox(135.5, 50.0, SKEL_H + 2.0, V(-4.25, -4.25, -1.0)))      # Riser Front walls + open tray
     skel_f = skel_f.cut(Part.makeBox(8.5, 50.0, SKEL_H + 2.0, V(130.25, -0.25, -1.0)))       # Tie web
@@ -636,63 +667,66 @@ def build_v6_assembly(save_path=None):
     add_part(grp_fun, "Funnel_Cradle_Arm", "Quick-Lift Cradle Arm for Lyman Aluminum Funnel", fun_arm, COL_PRINT_ORG)
 
     # -------------------------------------------------------------------------
-    # 06. DIRECT-DRIVE 12-STATION DUAL-CALIBER CAROUSEL (ZERO GEARS! REAL BOLT HOLES!)
+    # 06. DIRECT-DRIVE 12-STATION DUAL-CALIBER CAROUSEL (ZERO GEARS! MG995 + REAL BOLT HOLES!)
     #     - Motor 5 (YEJMKJ NEMA 14): Direct-drive at center, 2x counterbored M3 holes @ 43.84 mm!
-    #     - Closed-bottom wheels (2.0 mm floor) -> brass rides ON wheel -> ZERO sliding friction!
-    #     - Motor 6 (MG90S): Solid 5 mm vertical bulkhead w/ 23.4x12.8 pocket & 2x Ø2.3 holes @ 27.5 mm!
+    #     - Closed-bottom wheels (1.6 mm floor) -> brass rides ON wheel -> ZERO sliding friction!
+    #     - Motor 6 (MG995 Full-Size): External rear 5 mm bulkhead (Y=-60..-55) w/ 4x REAL M3 holes
+    #       @ 49.5x10 mm + 4x captive M3 hex-nut pockets + 100% open rear screwdriver access!
     #     - HiLetgo 3144E Hall: Solid standoff boss w/ M3 hole + Ø4.3x2.2 magnet pocket under wheels!
     # -------------------------------------------------------------------------
     grp_car_fix = doc.addObject("App::Part", "Rotary_Carousel_Base")
-    grp_car_fix.Label = "06a Direct-Drive Carousel Housing (Real Bolt Holes), NEMA 14, MG90S & 3144E"
+    grp_car_fix.Label = "06a Direct-Drive Carousel Housing (Real Bolt Holes), NEMA 14, MG995 & 3144E"
     root.addObject(grp_car_fix)
 
-    BRASS_Z = P["Carousel_Brass_Z"]   # 24.4 mm (wheel sits Z=22.4..48.4, 2.0 mm floor -> brass at 24.4!)
-    N14_FACE_Z = 16.5                 # NEMA 14 front face bolts flush under Z=16.5..21.0 shelf (+0.7 mm SHCS head clear!)
-    HALL_X, HALL_Y = CAR_X - 18.0, CAR_Y + 34.0   # (45.5, -96.0) open left bay, >4 mm clear of wall, NEMA 14 & MG90S!
-    MG90_X, MG90_Y, MG90_Z = CX + 13.5, DUMP_Y - 31.0, 9.6  # (77.0, -103.0, 9.6) -> shaft at (71.6, -72.5, 9.6)!
+    BRASS_Z = P["Carousel_Brass_Z"]   # 25.0 mm (wheel Z=23.4..49.4, 1.6 mm floor -> brass at 25.0, +2.23 mm under funnel!)
+    N14_FACE_Z = 17.5                 # NEMA 14 front face bolts flush under Z=17.5..22.0 shelf (+0.7 mm SHCS head clear!)
+    HALL_X, HALL_Y = CAR_X - 18.0, CAR_Y + 34.0   # (45.5, -96.0) wide-open left bay!
+    # Full-size MG995 lying flat on its side in open rear bay (Y=-55..-25.7, nose points -Y into Station 0!)
+    # Ears press flat against rear bulkhead face Y = -55.0; 25T spline centered at (74.5, -68.6, 10.6)!
+    MG995_X, MG995_Y_BASE, MG995_Z = 64.15, -25.7, 10.6
+    BULK_Y0, BULK_Y1 = -60.0, -55.0   # 5.0 mm bulkhead (+1.0 mm behind Ø138 wheel Y_max=-61.0!)
 
-    # 1. Outer cylindrical shell + rear elevator lobe (Z = 0..22.0 mm)
+    # 1. Outer cylindrical shell + symmetric rear MG995 bulkhead lobe (Z = 0..23.0 mm -> 100% flat top for upside-down print!)
     deck_outer = Part.makeCylinder(64.0, DECK_Z, V(CAR_X, CAR_Y, 0.0))
-    elev_lobe  = Part.makeBox(68.0, 36.0, DECK_Z, V(CX - 20.0, DUMP_Y - 16.0, 0.0))
-    # Open underside cavity (ceiling at Z = 19.6 mm -> 2.4 mm thick top deck, +0.7 mm above max cam swing!)
-    deck_cav   = Part.makeCylinder(56.0, 20.1, V(CAR_X, CAR_Y, -0.5))
-    elev_cav   = Part.makeBox(60.0, 28.0, 20.1, V(CX - 16.0, DUMP_Y - 12.0, -0.5))
+    elev_lobe  = Part.makeBox(64.5, 33.0, DECK_Z, V(32.0, -88.0, 0.0))  # X = 32.0..96.5, Y = -88.0..-55.0
+    # Open underside cavity (ceiling at Z = 20.9 mm -> 2.1 mm solid top roof, clears MG995 nose & cam!)
+    deck_cav   = Part.makeCylinder(56.0, 21.4, V(CAR_X, CAR_Y, -0.5))
+    elev_cav   = Part.makeBox(56.5, 28.0, 21.4, V(36.0, -88.0, -0.5))   # Leaves 5.0 mm rear bulkhead at Y = -60.0..-55.0!
     housing = deck_outer.fuse(elev_lobe).cut(deck_cav).cut(elev_cav)
 
-    # 2. Solid 4.5 mm thick Center NEMA 14 Mounting Shelf (Z = 16.5..21.0 mm, recessed 1 mm below Z=22!)
-    #    Fused solidly to top ceiling via annular shoulder + 2 thick cross-ribs!
+    # 2. Solid 4.5 mm thick Center NEMA 14 Mounting Shelf (Z = 17.5..22.0 mm, recessed 1 mm below Z=23!)
     n14_shelf = Part.makeCylinder(29.0, 4.5, V(CAR_X, CAR_Y, N14_FACE_Z))
     n14_ring  = Part.makeCylinder(29.0, 5.5, V(CAR_X, CAR_Y, N14_FACE_Z)).cut(
                 Part.makeCylinder(25.5, 6.5, V(CAR_X, CAR_Y, N14_FACE_Z - 0.5)))
-    # Top annular thrust ring (Ø36 OD / Ø25 ID, Z=21..22 mm) gently supports wheel hub!
-    thrust_ring = Part.makeCylinder(18.0, 1.0, V(CAR_X, CAR_Y, 21.0)).cut(
-                  Part.makeCylinder(12.5, 2.0, V(CAR_X, CAR_Y, 20.5)))
-    # 2x thick cross-ribs tying NEMA 14 shelf solidly to outer perimeter wall along ±X
+    thrust_ring = Part.makeCylinder(18.0, 1.0, V(CAR_X, CAR_Y, DECK_Z - 1.0)).cut(
+                  Part.makeCylinder(12.5, 2.0, V(CAR_X, CAR_Y, DECK_Z - 1.5)))
     rib_x = Part.makeBox(120.0, 14.0, 5.5, V(CAR_X - 60.0, CAR_Y - 7.0, N14_FACE_Z))
     housing = housing.fuse(n14_shelf).fuse(n14_ring).fuse(thrust_ring).fuse(rib_x)
-    # Recess top pocket (Z=21..23 mm) inside R=25.5 mm (outside thrust ring) so M3 heads sit strictly below Z=22!
-    housing = housing.cut(Part.makeCylinder(25.5, 2.0, V(CAR_X, CAR_Y, 21.0)).cut(
-                          Part.makeCylinder(18.0, 3.0, V(CAR_X, CAR_Y, 20.5))))
+    # Recess top pocket (Z=22..24 mm) inside R=25.5 mm (outside thrust ring) so M3 SHCS heads sit strictly below Z=23!
+    housing = housing.cut(Part.makeCylinder(25.5, 2.0, V(CAR_X, CAR_Y, DECK_Z - 1.0)).cut(
+                          Part.makeCylinder(18.0, 3.0, V(CAR_X, CAR_Y, DECK_Z - 1.5))))
     # Center Ø23.0 mm pilot bore for NEMA 14 Ø22 mm boss & Ø5 mm D-shaft!
     housing = housing.cut(Part.makeCylinder(11.5, 10.0, V(CAR_X, CAR_Y, N14_FACE_Z - 1.0)))
     # 2x REAL counterbored M3 bolt holes @ exact 43.84 mm spacing (±21.92 mm along X)!
-    # 2.2 mm solid flange below counterbore (Z=16.5..18.7) -> DIN 912 M3 SHCS head ends at Z=21.7 (+0.7 mm clear of wheel!)
+    # 2.2 mm flange below counterbore (Z=17.5..19.7) -> DIN 912 M3 SHCS head ends at Z=22.7 (+0.7 mm clear of wheel!)
     for dx_m3 in (-21.92, +21.92):
         housing = housing.cut(Part.makeCylinder(1.7, 10.0, V(CAR_X + dx_m3, CAR_Y, N14_FACE_Z - 1.0)))  # Ø3.4 mm M3 clear
         housing = housing.cut(Part.makeCylinder(3.1, 4.5, V(CAR_X + dx_m3, CAR_Y, N14_FACE_Z + 2.2)))   # Ø6.2 mm head c'bore
 
-    # 3. Solid 5.0 mm Integral MG90S Mounting Bulkhead (Z = 0..20.5 mm -> support-free upside-down print!)
-    #    Ears press flat against Y = -84.5 mm (bulkhead spans Y = -84.5..-79.5, X = 56.0..108.0)!
-    mg_wall = Part.makeBox(52.0, 5.0, 20.5, V(56.0, DUMP_Y - 12.5, 0.0))
-    housing = housing.fuse(mg_wall)
-    # Cut exact 23.4 x 12.8 mm pass-through window for MG90S front body collar!
-    housing = housing.cut(Part.makeBox(23.4, 8.0, 12.8, V(MG90_X - 11.7, DUMP_Y - 14.0, MG90_Z - 6.4)))
-    # Cut 2x REAL Ø2.3 mm bolt holes straight through the 5 mm bulkhead @ exact 27.5 mm MG90S ear spacing!
-    for dx_srv in (-13.75, +13.75):
-        housing = housing.cut(Part.makeCylinder(1.15, 10.0, V(MG90_X + dx_srv, DUMP_Y - 15.0, MG90_Z), V(0, 1, 0)))
+    # 3. MG995 Full-Size Rear Mounting Bulkhead (Y = -60.0..-55.0, X = 32.0..96.5, Z = 0..23.0 mm)!
+    #    - 41.4 x 20.9 mm open-bottom U-cutout (prints 100% SUPPORT-FREE upside-down!)
+    #    - 4x REAL Ø3.4 mm M3 bolt through-holes @ exact 49.5 x 10.0 mm MG995 pattern!
+    #    - 4x Molded captive M3 hex-nut pockets (5.8 mm across flats x 2.6 mm deep) on -Y face (Y = -60.0..-57.4)!
+    housing = housing.cut(Part.makeBox(41.4, 9.0, 21.4, V(MG995_X - 20.7, BULK_Y0 - 2.0, -0.5)))
+    for dx_srv in (-24.75, +24.75):
+        for dz_srv in (-5.0, +5.0):
+            hx = MG995_X + dx_srv
+            hz = MG995_Z + dz_srv
+            housing = housing.cut(Part.makeCylinder(1.7, 10.0, V(hx, BULK_Y0 - 2.0, hz), V(0, 1, 0)))   # Ø3.4 mm M3 clear
+            housing = housing.cut(make_hex_prism(5.8, 3.0, V(hx, BULK_Y0 - 0.4, hz), V(0, 1, 0)))       # M3 captive nut pocket!
 
-    # 4. Solid Plunger Guide Bushing around Station 0 (CX, DUMP_Y) -> 3.0 mm long Ø7.8 mm precision bore!
-    pl_boss = Part.makeCylinder(6.5, 3.0, V(CX, DUMP_Y, DECK_Z - 3.0))
+    # 4. Solid Plunger Guide Bushing around Station 0 (CX, DUMP_Y) -> 2.5 mm long Ø7.8 mm precision bore!
+    pl_boss = Part.makeCylinder(6.0, 2.5, V(CX, DUMP_Y, DECK_Z - 2.5))  # Z = 20.5..23.0 mm
     housing = housing.fuse(pl_boss)
     housing = housing.cut(Part.makeCylinder(3.9, 10.0, V(CX, DUMP_Y, DECK_Z - 6.0)))  # Ø7.8 mm bore for Ø7.2 plunger
 
@@ -701,34 +735,32 @@ def build_v6_assembly(save_path=None):
     housing = housing.fuse(hall_boss)
     housing = housing.cut(Part.makeCylinder(1.6, 12.0, V(HALL_X, HALL_Y, DECK_Z - 8.0)))  # Clean Ø3.2 M3 hole!
 
-    # 6. Wide rear screwdriver-access & wire exit arch (X = 53.5..98.0, Z = 0..14.0 mm)!
-    #    Gives straight-in screwdriver access to BOTH MG90S M2 bolts (X=63.25 & 90.75) + spline screw (X=71.6),
-    #    and prints as a 100% support-free open U-notch when flipped upside-down!
-    housing = housing.cut(Part.makeBox(44.5, 14.0, 14.0, V(CX - 10.0, DUMP_Y + 11.0, -0.5)))
+    # 6. Rear-right wire pass-through port (X = 98..110, Z = 7.0..16.0 -> above 6 mm desk skeleton!)
+    housing = housing.cut(Part.makeBox(12.0, 22.0, 9.0, V(98.0, -94.0, 7.0)))
     add_part(grp_car_fix, "Carousel_Slide_Housing",
-             "Direct-Drive Carousel Base Housing (2x M3 NEMA14 + 2x M2 MG90S + M3 Hall Holes!)",
+             "Direct-Drive Carousel Base Housing (2x M3 NEMA14 + 4x M3 MG995 + M3 Hall Holes!)",
              housing.removeSplitter(), COL_DECK_DARK)
 
     # Motor 5: YEJMKJ 0.9 deg NEMA 14 Round Pancake — DIRECT DRIVE at Center (CAR_X, CAR_Y)!
-    # Body Z = 2.05..17.0 mm (2.05 mm clear of desk), Ø5x15 mm D-shaft extends up to Z = 32.0 mm!
+    # Body Z = 2.55..17.5 mm (2.55 mm clear of desk), Ø5x15 mm D-shaft extends up to Z = 32.5 mm!
     m5_x, m5_y = CAR_X, CAR_Y
     car_n14 = make_nema14_round_shape(V(m5_x, m5_y, N14_FACE_Z), V(0, 0, 1), ear_angle_deg=0.0, body_len=14.95, shaft_len=15.0)
     add_part(grp_car_fix, "Carousel_Motor_NEMA14", "Motor 5: Direct-Drive 0.9° NEMA 14 (SKR XM, 2x M3 @ 43.84)", car_n14, COL_STEPPER_BLK)
 
-    # Motor 6: MG90S Servo bolted straight through the solid 5 mm bulkhead (2x Ø2.3 holes @ 27.5 mm!)
-    m6_mg90s = make_mg90s_shape(V(MG90_X, MG90_Y, MG90_Z), rot_deg=(-90, 0, 0))
-    add_part(grp_car_fix, "Case_Elevator_MG90S", "Motor 6: MG90S Elevator Servo (HAT CH1, Bolted to Bulkhead)", m6_mg90s, COL_SERVO_BLUE)
+    # Motor 6: TowerPro MG995 Full-Size Metal-Gear Servo bolted to rear bulkhead (4x M3 @ 49.5x10 mm!)
+    m6_mg995 = make_mg995_shape(V(MG995_X, MG995_Y_BASE, MG995_Z), rot_deg=(90, 0, 0))
+    add_part(grp_car_fix, "Case_Elevator_MG995", "Motor 6: MG995 High-Torque Elevator Servo (HAT CH1, 4x M3 Bolted)", m6_mg995, COL_SERVO_BLUE)
 
-    # HiLetgo 3144E (B01NBE2XIR) Hall Effect Sensor Module bolted to its standoff boss at (39.5, -88.0)!
+    # HiLetgo 3144E (B01NBE2XIR) Hall Effect Sensor Module bolted to its standoff boss at (45.5, -96.0)!
     hall_pcb = Part.makeBox(15.0, 18.5, 3.0, V(HALL_X - 7.5, HALL_Y - 5.0, DECK_Z - 9.5))
     hall_pcb = hall_pcb.cut(Part.makeCylinder(1.6, 5.0, V(HALL_X, HALL_Y, DECK_Z - 10.5)))
     add_part(grp_car_fix, "Carousel_Hall_Sensor", "HiLetgo 3144E Hall Sensor (M3 Bolted to Standoff)", hall_pcb, (0.08, 0.36, 0.72))
 
     # 06b. Closed-Bottom Direct-Drive Dual-Caliber Wheels (Brass Rides ON Wheel -> ZERO Friction!)
     def build_carousel_wheel_solid(pocket_r, floor_hole_r):
-        w_z0 = DECK_Z + 0.4        # 22.4 mm (0.4 mm air gap above Z=22.0 housing top!)
-        floor_t = 2.0              # Solid 2.0 mm bottom floor -> brass rests at Z = 24.4 mm!
-        w_h = P["Carousel_Wheel_H"]  # 26.0 mm (Z = 22.4..48.4 mm)
+        w_z0 = DECK_Z + 0.4        # 23.4 mm (0.4 mm air gap above Z=23.0 housing top!)
+        floor_t = 1.6              # Solid 1.6 mm bottom floor -> brass rests at Z = 25.0 mm (+2.23 mm under funnel!)
+        w_h = P["Carousel_Wheel_H"]  # 26.0 mm (Z = 23.4..49.4 mm)
         w = Part.makeCylinder(P["Carousel_OD"] / 2.0, w_h, V(CAR_X, CAR_Y, w_z0))
         # Lightweight open middle trough (leaves solid Ø36 mm center drive hub & thick outer pocket rim!)
         ring_cut = Part.makeCylinder(41.0, w_h - 4.0, V(CAR_X, CAR_Y, w_z0 + 4.0)).cut(
@@ -785,32 +817,31 @@ def build_v6_assembly(save_path=None):
     if HAS_GUI and grp_w223.ViewObject:
         grp_w223.ViewObject.Visibility = False
 
-    # 06d. Universal Ø7.2 mm Slotted Scotch-Yoke Case Elevator Plunger + 6.5 mm MG90S Eccentric Cam!
-    #      Fits through BOTH Ø9.8 (6.5CM) & Ø8.0 (.223) wheel floor holes; cam pin centered at Z=3.1..16.1 mm!
+    # 06d. Universal Ø7.2 mm Slotted Scotch-Yoke Case Elevator Plunger + 6.5 mm MG995 25T Eccentric Cam!
+    #      Fits through BOTH Ø9.8 (6.5CM) & Ø8.0 (.223) wheel floor holes; cam pin centered at Z=4.1..17.1 mm!
     grp_elev = doc.addObject("App::Part", "Case_Elevator_Moving")
-    grp_elev.Label = "06d Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm)"
+    grp_elev.Label = "06d Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm, MG995)"
     root.addObject(grp_elev)
-    plunger_head = Part.makeCylinder(P["Plunger_OD"] / 2.0, BRASS_Z - 0.5, V(CX, DUMP_Y, 0.5))  # Z = 0.5..24.4
-    # Scotch-yoke crosshead (Y = -70.5..-65.5, Z = 0.5..5.7 -> +13.0 = 18.7 < 19.0 pl_boss!)
-    yoke_blk = Part.makeBox(22.5, 5.0, 5.2, V(CX, DUMP_Y + 1.5, 0.5))                           # X = 63.5..86.0
-    # REAL 12.5 x 3.6 mm horizontal slot (X = 69.0..81.5, Z = 1.3..4.9 -> centered at Z = 3.1 mm!)
-    yoke_slot = Part.makeBox(12.5, 8.0, 3.6, V(CX + 5.5, DUMP_Y + 0.0, 1.3))                    # +0.2 mm clear on Ø3.2 pin!
-    plunger_tie = Part.makeBox(7.2, 4.5, 5.2, V(CX - 3.6, DUMP_Y - 1.5, 0.5))
-    plunger = plunger_head.fuse(plunger_tie).fuse(yoke_blk).cut(yoke_slot).removeSplitter()
-    add_part(grp_elev, "Elevator_Plunger", "Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm, 6.5CM + .223)",
+    plunger_head = Part.makeCylinder(P["Plunger_OD"] / 2.0, BRASS_Z - 0.9, V(CX, DUMP_Y, 0.9))  # Z = 0.9..25.0
+    # Scotch-yoke crosshead centered right over DUMP_Y (Y = -75.7..-70.7, Z = 0.9..7.3 -> +13.0 = 20.3 < 20.5 pl_boss!)
+    yoke_blk = Part.makeBox(25.0, 5.0, 6.4, V(CX, DUMP_Y - 3.7, 0.9))                           # X = 63.5..88.5
+    # REAL 13.0 x 4.4 mm horizontal slot (X = 71.5..84.5, Z = 1.9..6.3 -> centered at Z = 4.1 mm!)
+    yoke_slot = Part.makeBox(13.0, 8.0, 4.4, V(CX + 8.0, DUMP_Y - 5.0, 1.9))                    # +0.2 mm clear on Ø4.0 pin!
+    plunger = plunger_head.fuse(yoke_blk).cut(yoke_slot).removeSplitter()
+    add_part(grp_elev, "Elevator_Plunger", "Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm, MG995)",
              plunger, COL_PRINT_ORG)
 
-    # Real 3D 6.5 mm Eccentric Scotch-Yoke Cam mounted on MG90S spline at (71.6, -74.7, 9.6)!
+    # Real 3D 6.5 mm Eccentric Scotch-Yoke Cam for MG995 25T Spline at (74.5, -66.0, 10.6), pointing -Y!
+    # Local frame: spline recess on +Y face (Y = 0..-2.6), solid cap (-2.6..-4.0), Ø4.0 pin (-4.0..-9.5)!
     cam_r = 6.5
-    cam_hub = Part.makeCylinder(4.5, 3.5, V(0, 0, 0), V(0, 1, 0))
-    cam_tip = Part.makeCylinder(2.8, 3.5, V(cam_r, 0, 0), V(0, 1, 0))
-    cam_web = Part.makeBox(cam_r, 3.5, 5.6, V(0, 0, -2.8))
-    cam_pin = Part.makeCylinder(1.6, 5.0, V(cam_r, 3.5, 0), V(0, 1, 0))                         # Ø3.2 x 5.0 mm drive pin
+    cam_hub = Part.makeCylinder(5.5, 4.0, V(0, 0, 0), V(0, -1, 0))
+    cam_tip = Part.makeCylinder(3.2, 4.0, V(cam_r, 0, 0), V(0, -1, 0))
+    cam_web = Part.makeBox(cam_r, 4.0, 6.4, V(0, -4.0, -3.2))
+    cam_pin = Part.makeCylinder(2.0, 5.5, V(cam_r, -4.0, 0), V(0, -1, 0))                       # Beefy Ø4.0 x 5.5 mm drive pin!
     cam_shp = cam_hub.fuse(cam_tip).fuse(cam_web).fuse(cam_pin).removeSplitter()
-    cam_shp = cam_shp.cut(Part.makeCylinder(2.45, 2.35, V(0, -0.05, 0), V(0, 1, 0)))            # Ø4.9 spline socket (2.3 mm deep)
-    cam_shp = cam_shp.cut(Part.makeCylinder(1.15, 6.0, V(0, -1.0, 0), V(0, 1, 0)))              # M2 center spline screw hole
-    cam_shp = cam_shp.cut(Part.makeCylinder(1.0, 6.0, V(cam_r * 0.5, -1.0, 0), V(0, 1, 0)))     # Optional horn-tie M2 hole
-    add_part(grp_car_fix, "Elevator_Cam", "MG90S 6.5 mm Scotch-Yoke Elevator Cam (Ø3.2 Pin)", cam_shp, COL_PRINT_ORG)
+    cam_shp = cam_shp.cut(Part.makeCylinder(3.05, 2.75, V(0, 0.05, 0), V(0, -1, 0)))            # Ø6.1 mm 25T spline socket
+    cam_shp = cam_shp.cut(Part.makeCylinder(1.65, 6.0, V(0, 1.0, 0), V(0, -1, 0)))              # M3 center spline screw hole
+    add_part(grp_car_fix, "Elevator_Cam", "MG995 25T 6.5 mm Scotch-Yoke Elevator Cam (Ø4.0 Pin)", cam_shp, COL_PRINT_ORG)
 
     # -------------------------------------------------------------------------
     # 07. COMPACT SINGLE-SWITCH ENABLE/DISABLE POD — STARELO B09BKW2QDR (12 mm BLUE-LED)
@@ -925,11 +956,11 @@ def build_v6_assembly(save_path=None):
     add_part(grp_wire, "Harness_M3M4_Carriage_Loom", "Route 3: Moving Carriage Braided Loom (M4->EM, M3->CH0)", w_car_loom, COL_WIRE_SERVO)
 
     w_m5 = make_wire_pipe([
-        V(m5_x, m5_y + 18.0, 8.0), V(CX, -60.0, 8.0), V(CX, -6.0, 8.0),
-        V(CX, 16.0, 16.0), V(100.0, 30.0, 20.0), V(94.0, 30.0, 20.0),
+        V(m5_x + 18.0, m5_y, 11.0), V(104.0, -96.0, 11.0), V(104.0, -70.0, 11.0),
+        V(104.0, -6.0, 11.0), V(100.0, 30.0, 20.0), V(94.0, 30.0, 20.0),
     ], radius=1.9)
     w_m6 = make_wire_pipe([
-        V(CX + 22.0, DUMP_Y + 6.0, 8.0), V(CX + 6.0, -48.0, 8.0), V(CX + 6.0, 10.0, 10.0),
+        V(MG995_X, MG995_Y_BASE + 1.0, MG995_Z), V(MG995_X, -10.0, 11.0), V(104.0, 10.0, 12.0),
         V(104.0, 22.0, 36.0), V(104.0, 180.0, 40.0), V(76.0, 180.0, 38.0),
     ], radius=1.7)
     add_part(grp_wire, "Harness_M5M6_Carousel", "Route 4: Carousel M5->XM, M6->CH1 & 3144E->X-STOP",
@@ -1008,7 +1039,7 @@ def apply_v6_state(doc, cov_z=0.0, y_off=-193.0, z_lift=0.0, dump_deg=0.0,
     elev_grp.Placement = App.Placement(V(0, 0, case_lift), App.Rotation())
     elev_cam = doc.getObject("Elevator_Cam")
     if elev_cam:
-        cam_c = V(P["Center_X"] + 13.5 - 5.4, P["Dump_Center_Y"] - 31.0 + 28.3, 9.6)  # (71.6, -74.7, 9.6)
+        cam_c = V(74.5, -66.0, 10.6)  # MG995 25T spline base (Y=-66.0..-70.0 arm, -70.0..-75.5 Ø4.0 pin!)
         s_val = max(-1.0, min(1.0, (case_lift - 6.5) / 6.5))
         phi_deg = math.degrees(math.asin(s_val))
         elev_cam.Placement = App.Placement(cam_c, App.Rotation(V(0, 1, 0), -phi_deg))

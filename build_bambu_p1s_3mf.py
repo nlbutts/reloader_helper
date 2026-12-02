@@ -147,7 +147,7 @@ PLATES = [
             ("09_Cover_Lift_Pinion_16T.stl",        120.0,  62.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
             ("14_Dump_Gear_12T.stl",                162.0,  62.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
             ("16_Lift_Cam_425_MG90S.stl",           192.0,  74.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
-            ("22_Elevator_Cam_65mm_MG90S.stl",      222.0,  74.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
+            ("22_Elevator_Cam_65mm_MG995.stl",      222.0,  74.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
             ("21_Elevator_Plunger_Slotted_72mm.stl",206.0,  44.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
         ],
     },

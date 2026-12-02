@@ -11,7 +11,7 @@ An automated, zero-modification electro-mechanical pan dumper and 12-station dua
   - ChargeMaster Link Cradle (`Riser_Cradle_Front/Rear`): **`78 mm` tall** (down `63 mm` from V5's `141 mm` tower — still houses the slide-out `SKR Mini E3 V3.0 + RPi + Waveshare HAT` tray underneath with `27.4 mm` open airflow headroom!).
   - Right Linear Rail Frame (`Right_Rail_Frame_Front/Rear`): **`78 mm` tall** (`83 mm` incl. molded `5 mm` `KP08` pads).
   - Compact Cover Lifter Column: **`148 mm` long × `26 mm` tall** laid flat on the bed (`+60 mm` VHB lift clears the lifted pan by `22.1 mm`).
-  - Desk-Level Direct-Drive Carousel Housing: **`22 mm` tall** sitting directly on the desk (`Z = 0..22 mm`, prints upside-down **100% support-free** with real bolted NEMA 14, MG90S, and Hall sensor mounts — zero carousel gears!).
+  - Desk-Level Direct-Drive Carousel Housing: **`23 mm` tall** sitting directly on the desk (`Z = 0..23 mm`, prints upside-down **100% support-free** with real bolted NEMA 14, full-size `MG995` + captive M3 nut pockets, and Hall sensor mounts — zero carousel gears!).
   - Total print weight drops from `1.62 kg` → **`~1.05 kg` PETG/ASA** (`~21 hours` on Bambu P1S).
 - **Real Lyman Machined Aluminum Funnel + Anodized Inserts:** Drops directly into `17_Lyman_Funnel_Cradle_Arm` (indexing its embossed `Lyman` side tab) — **zero static cling, zero ESD-PETG filament needed**, and 5-second vertical lift-out to swap `.25/6.5mm` ↔ `.22` inserts.
 - **Calibrated for Your Real RCBS Pan (`88.0 × 60.5 × 17.5 mm`):** Two-tine `Pan_Fork` (`58 mm` inner tine gap) clears the `Ø53.5 mm` platen by `2.7 mm`, slides cleanly under both `±X` spout wings (`3.7 mm` vertical clearance on insert), and sweeps `0°..170°` with `≥ 11.0 mm` pan clearance above the Lyman aluminum funnel.
@@ -26,8 +26,8 @@ Clone this repo and you can slice and print immediately:
 | File / Folder | Description |
 |---|---|
 | `ChargeMaster_AutoDump_V6_Bambu_P1S_PLA.3mf` | **One-click Bambu Studio project** (`Bambu Lab P1S 0.4 nozzle`, **Bambu PLA Basic**, 7 pre-arranged build plates covering all 23 parts with zero supports and per-object wall/infill/ironing overrides baked in!). |
-| `stl/` (`01_`–`23_`, 23 files) | Ready-to-print Bambu P1S STLs (`<= 250 mm` XY, **max Z height `83 mm`!**), flat on `Z = 0`, including direct-drive closed-bottom `6.5 CM` & `.223` wheels, Lyman funnel cradle arm, slotted plunger, `MG90S` cams, and `B09BKW2QDR` control pod. |
-| `ChargeMaster_AutoDump_V6.FCStd` | Complete **Auto-Dump V6.2** FreeCAD 1.0 assembly (67+ carousel OCC/bolt-pin/cam-stroke checks + full-machine collision checks verified `0.000 mm³`). |
+| `stl/` (`01_`–`23_`, 23 files) | Ready-to-print Bambu P1S STLs (`<= 250 mm` XY, **max Z height `83 mm`!**), flat on `Z = 0`, including direct-drive closed-bottom `6.5 CM` & `.223` wheels, Lyman funnel cradle arm, slotted plunger, `MG90S`/`MG995` cams, and `B09BKW2QDR` control pod. |
+| `ChargeMaster_AutoDump_V6.FCStd` | Complete **Auto-Dump V6.3** FreeCAD 1.0 assembly (85+ carousel OCC/bolt/captive-nut/cam-stroke checks + full-machine collision checks verified `0.000 mm³`). |
 | `RCBS_ChargeMaster_Link.FCStd` | Stock RCBS ChargeMaster Link reference CAD updated with the ruler-measured `88.0 × 60.5 × 17.5 mm` stainless pan. |
 | `ChargeMaster_AutoDump_V6_Build_Guide.pdf` | Complete **13-page illustrated Bambu P1S Build Manual (Rev 6.0)** with sourced BOM, zero-insert fastener map (`F1–F9`), wiring diagram, Klipper `printer.cfg`, Python control snippet, and commissioning checklist. |
 | `ChargeMaster_AutoDump_V6_Animation.mp4` / `.gif` | Full 12-stage animated cycle with live 6-axis HUD. |
@@ -39,13 +39,13 @@ Clone this repo and you can slice and print immediately:
 ## Hardware Architecture (Rev 6.0)
 
 - **Controller & Host:** Raspberry Pi 4/5 + Waveshare 16-Ch PCA9685 Servo HAT (`I²C 0x40`, 6–12 V VIN max) + **BIGTREETECH SKR Mini E3 V3.0** running Klipper (`kinematics: none` + `[manual_stepper]`).
-- **Actuators (4 Silent `TMC2209` Steppers + 2 `MG90S` Micro Servos):**
+- **Actuators (4 Silent `TMC2209` Steppers + 1 `MG90S` + 1 Full-Size `MG995`):**
   - **Motor 1 (Y-Reach, `SKR YM` + `Y-DIAG`):** `STEPPERONLINE 17HE15-1504S` NEMA 17 + uncut **NUIBBYED `B0BK4JMM2K` 300 mm linear kit** (`2× Ø8×300 mm` rods, `T8×300` leadscrew, `4× SK8`, `2× SCS8UU` + 2 spares, `2× KP08`).
   - **Motor 2 (VHB Cover Lifter, `SKR ZAM` + `Z-DIAG`):** `STEPPERONLINE 17HE15-1504S` NEMA 17 + `Ø24 mm` 16T rack-and-pinion (`+60 mm` lift).
   - **Motor 3 (Pan Short-Lift, `HAT CH 0`):** `MG90S` micro servo + `4.25 mm` Scotch-yoke cam (`+8.5 mm` lift, 26× torque margin).
   - **Motor 4 (170° Pan Dump, `SKR EM` + `E0-DIAG`):** Flat `YEJMKJ 0.9°` NEMA 14 Round + 3:1 (`12T→36T`) printed gears + `608ZZ` + `0.0°` hard rest-stop.
   - **Motor 5 (12-Station Carousel, `SKR XM`):** **1:1 Direct-Drive** `YEJMKJ 0.9°` NEMA 14 Round bolted via `2×` counterbored M3 screws (`43.84 mm` spacing) into closed-bottom dual-caliber wheels (zero sliding friction, zero gears, D-shaft keyed hub + captive M3 set-screw nut slot) + **HiLetgo `3144E` Hall sensor (`B01NBE2XIR`)** on `X-STOP (PC0)` (`^!PC0`, active-LOW, `rotation_distance: 360`).
-  - **Motor 6 (Case Elevator, `HAT CH 1`):** `MG90S` micro servo bolted via `2×` M2 bolts (`27.5 mm` spacing) to an integral `5 mm` bulkhead with straight-in rear screwdriver access + `6.5 mm` eccentric cam + universal `Ø7.2 mm` slotted Scotch-yoke plunger (`+8.6 mm` lift for 6.5 CM into `.25/6.5mm` insert; `+12.6 mm` lift for `.223` into `.22` insert).
+  - **Motor 6 (Case Elevator, `HAT CH 1`):** Full-size **`MG995`** high-torque metal-gear servo bolted to an external rear `5 mm` bulkhead (`4×` M3 bolts @ `49.5 × 10 mm` + `4×` molded captive M3 hex-nut pockets, 100% open rear screwdriver access) + `6.5 mm` `25T` eccentric cam (`Ø4.0 mm` drive pin) + universal `Ø7.2 mm` slotted Scotch-yoke plunger (`+8.0 mm` lift for 6.5 CM into `.25/6.5mm` insert; `+12.0 mm` lift for `.223` into `.22` insert).
 - **Zero Heat-Set Inserts Required:** Standard M2/M2.5/M3/M4/M5 bolts & hex nuts, built-in `SCS8UU`/motor threads, drop-in M3 captive nut slots in gear hubs, and direct PETG pilot holes for PCBs/servos.
 
 ---

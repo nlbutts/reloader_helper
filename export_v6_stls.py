@@ -106,7 +106,7 @@ def export_all_v6_stls(doc=None, out_dir=None):
         ("19_Carousel_Wheel_65Creedmoor.stl",            reorigin_flat(raw("Carousel_Wheel"))),
         ("20_Carousel_Wheel_223Rem.stl",                 reorigin_flat(raw("Carousel_Wheel_223Rem"))),
         ("21_Elevator_Plunger_Slotted_72mm.stl",         reorigin_flat(raw("Elevator_Plunger"))),
-        ("22_Elevator_Cam_65mm_MG90S.stl",               reorigin_flat(raw_local("Elevator_Cam"), V(1, 0, 0), 90.0)),
+        ("22_Elevator_Cam_65mm_MG995.stl",               reorigin_flat(raw_local("Elevator_Cam"), V(1, 0, 0), -90.0)),
         # 7. Compact Single-Switch Enable/Disable Pod (Ø12.2 mm STARELO B09BKW2QDR)
         ("23_Control_Pod_B09BKW2QDR.stl",                reorigin_flat(raw("Control_Pod_Body"))),
     ]
