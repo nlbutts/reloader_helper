@@ -1,6 +1,7 @@
-"""Animate the complete ChargeMaster Auto-Dump V6 cycle (STARELO 12 mm B09BKW2QDR Switch +
-12-Pos Dual-Caliber Carousel + Universal Ø9.0 mm Elevator into Real Lyman Aluminum Funnel +
-Compact +60 mm VHB Cover Lift + MG90S Pan Lift + Flat NEMA 14 3:1 170° Pour) in FreeCAD.
+"""Animate the complete ChargeMaster Auto-Dump V6.5 cycle (STARELO 12 mm B09BKW2QDR Enable/Disable Switch +
+12-Pos Direct-Drive 6-Spoke Carousel + MG995 Elevator into Real Lyman Aluminum Funnel +
+True 14T Involute Rack-and-Pinion +60 mm VHB Cover Lift + MG995 +5.5/+14 mm Pan Lift +
+Straight Horizontal Direct-Drive NEMA 14 170° Captive Pour) in FreeCAD.
 
 Usage in FreeCAD Python console:
     import animate_autodump_v6 as anim6
@@ -20,10 +21,11 @@ V = App.Vector
 
 Y_TRAVEL = 193.0
 COVER_STROKE = 60.0
-LIFT_STROKE = 8.5
-PAN_CONTACT_Z = 2.5
+LIFT_PICKUP = 5.5    # Clears platen (+5.5 mm) AND stays +5.68 mm below CM_Dispense_Tube!
+LIFT_DUMP = 14.0     # Full 7.0 mm MG995 cam lift clears Lyman aluminum funnel 0..170°!
+PAN_CONTACT_Z = 2.0
 DUMP_ANGLE = 170.0
-CASE_LIFT_65 = 9.0   # 6.5mm Creedmoor seats 5.8 mm inside Lyman .25/6.5mm orange insert!
+CASE_LIFT_65 = 8.0   # 6.5mm Creedmoor seats 5.8 mm inside Lyman .25/6.5mm orange insert!
 
 
 def _load_v6():
@@ -58,60 +60,62 @@ def build_v6_keyframes(fps=18):
             "active_case": active, "btn_press": btn, "charged": list(charged),
         }
 
-    # 1. Press STARELO 12 mm Blue-LED Switch
-    add("1/12  Press 12 mm Blue-LED Start Switch", 0.70,
+    # 1. Press STARELO 12 mm Blue-LED Enable/Disable Switch
+    add("1/12  Press 12 mm Enable/Disable Switch", 0.65,
         lambda u: st(car=-30.0, clift=0.0, active=0, btn=1.8 * math.sin(math.pi * u)))
-    # 2. Rotate 4:1 NEMA 14 carousel +30° -> index Case #01
-    add("2/12  Rotate 4:1 Carousel (+30°) → Case #01", 0.85,
+    # 2. Rotate 1:1 Direct-Drive NEMA 14 6-spoke carousel +30° -> index Case #01
+    add("2/12  Direct-Drive 6-Spoke Carousel (+30°) → Case #01", 0.80,
         lambda u: st(car=-30.0 * (1.0 - u), clift=0.0, active=0))
-    # 3. Raise 6.5 CM Case #01 +9.0 mm into Lyman .25/6.5mm orange anodized insert!
-    add("3/12  MG90S Elevator (+9 mm Into Lyman Insert)", 0.65,
+    # 3. Raise 6.5 CM Case #01 +8.0 mm into Lyman .25/6.5mm orange anodized insert via MG995!
+    add("3/12  MG995 Elevator (+8 mm Into Lyman Insert)", 0.60,
         lambda u: st(car=0.0, clift=CASE_LIFT_65 * u, active=0))
-    # 4. Lift VHB clear cover +60 mm via compact 148 mm NEMA 17 column
-    add("4/12  Compact NEMA 17 Cover Lift (+60 mm VHB)", 0.75,
+    # 4. Lift VHB clear cover +60 mm via true 14T involute rack-and-pinion NEMA 17 column
+    add("4/12  14T Rack & Pinion Cover Lift (+60 mm VHB)", 0.75,
         lambda u: st(cov=COVER_STROKE * u, car=0.0, clift=CASE_LIFT_65, active=0))
-    # 5. Advance Y-Reach fork under real 88 mm RCBS double-spout pan
-    add("5/12  Advance Y-Reach Fork Under RCBS Pan", 0.95,
+    # 5. Advance captive pan cradle under real 88 mm RCBS double-spout pan
+    add("5/12  Advance Captive Pan Cradle Under RCBS Pan", 0.90,
         lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL * (1.0 - u), car=0.0, clift=CASE_LIFT_65, active=0))
-    # 6. MG90S Pan Short-Lift (+8.5 mm off load cell)
-    add("6/12  MG90S Pan Lift (+8.5 mm Off Platen)", 0.50,
-        lambda u: st(cov=COVER_STROKE, y=0.0, lift=LIFT_STROKE * u,
-                     carry=(LIFT_STROKE * u) >= PAN_CONTACT_Z, car=0.0, clift=CASE_LIFT_65, active=0))
-    # 7. Retract loaded pan over Lyman machined aluminum funnel
-    add("7/12  Retract Pan Over Lyman Aluminum Funnel", 1.05,
-        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL * u, lift=LIFT_STROKE,
+    # 6. MG995 Short-Lift (+5.5 mm off load cell — clears platen AND dispense tube!)
+    add("6/12  MG995 Short-Lift (+5.5 mm Clears Platen & Tube)", 0.50,
+        lambda u: st(cov=COVER_STROKE, y=0.0, lift=LIFT_PICKUP * u,
+                     carry=(LIFT_PICKUP * u) >= PAN_CONTACT_Z, car=0.0, clift=CASE_LIFT_65, active=0))
+    # 7. Retract loaded pan & ramp MG995 lift +5.5 -> +14.0 mm once clear of dispense tube!
+    add("7/12  Retract & Lift (+14 mm Over Lyman Funnel)", 1.05,
+        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL * u,
+                     lift=LIFT_PICKUP + (LIFT_DUMP - LIFT_PICKUP) * max(0.0, min(1.0, (u - 0.35) / 0.55)),
                      carry=True, car=0.0, clift=CASE_LIFT_65, active=0))
-    # 8a. 170° smooth dump via flat 0.9° NEMA 14 + 3:1 gears
-    add("8/12  NEMA 14 3:1 Dump (170° Into Lyman Funnel)", 0.65,
-        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL, lift=LIFT_STROKE, dump=DUMP_ANGLE * u,
+    # 8a. 170° smooth pour via straight horizontal 1:1 Direct-Drive NEMA 14!
+    add("8/12  Direct-Drive NEMA 14 Pour (170° Captive Lock)", 0.65,
+        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL, lift=LIFT_DUMP, dump=DUMP_ANGLE * u,
                      carry=True, car=0.0, clift=CASE_LIFT_65, active=0))
     # 8b. Dwell pouring powder
-    add("8/12  Dwell — Powder Filling Sealed Case", 0.75,
-        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL, lift=LIFT_STROKE, dump=DUMP_ANGLE,
+    add("8/12  Dwell — Powder Filling Sealed 6.5 CM Case", 0.70,
+        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL, lift=LIFT_DUMP, dump=DUMP_ANGLE,
                      carry=True, car=0.0, clift=CASE_LIFT_65, active=0, charged=(0,) if u > 0.4 else ()))
-    # 9a-c. Return pan level, carry back to scale, set gently on load cell
-    add("9/12  Return Pan Level (0.0°) & Back to Scale", 0.55,
-        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL, lift=LIFT_STROKE, dump=DUMP_ANGLE * (1.0 - u),
+    # 9a-c. Return pan level, lower to +5.5 mm on approach to scale, set gently on load cell
+    add("9/12  Return Pan Level (0.0°) & Carry to Scale", 0.55,
+        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL, lift=LIFT_DUMP, dump=DUMP_ANGLE * (1.0 - u),
                      carry=True, car=0.0, clift=CASE_LIFT_65, active=0, charged=(0,)))
-    add("9/12  Return Pan Level (0.0°) & Back to Scale", 0.95,
-        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL * (1.0 - u), lift=LIFT_STROKE,
+    add("9/12  Return Pan Level (0.0°) & Carry to Scale", 0.95,
+        lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL * (1.0 - u),
+                     lift=LIFT_DUMP - (LIFT_DUMP - LIFT_PICKUP) * max(0.0, min(1.0, (u - 0.10) / 0.50)),
                      carry=True, car=0.0, clift=CASE_LIFT_65, active=0, charged=(0,)))
-    add("9/12  MG90S Lower Pan Gently on Load Cell", 0.45,
-        lambda u: st(cov=COVER_STROKE, y=0.0, lift=LIFT_STROKE * (1.0 - u),
-                     carry=(LIFT_STROKE * (1.0 - u)) >= PAN_CONTACT_Z,
+    add("9/12  MG995 Lower Pan Gently on Load Cell", 0.45,
+        lambda u: st(cov=COVER_STROKE, y=0.0, lift=LIFT_PICKUP * (1.0 - u),
+                     carry=(LIFT_PICKUP * (1.0 - u)) >= PAN_CONTACT_Z,
                      car=0.0, clift=CASE_LIFT_65, active=0, charged=(0,)))
-    # 10. Withdraw fork & close VHB cover
-    add("10/12 Withdraw Fork & Close VHB Draft Cover", 0.85,
+    # 10. Withdraw cradle & close VHB cover
+    add("10/12 Withdraw Cradle & Close VHB Draft Cover", 0.85,
         lambda u: st(cov=COVER_STROKE, y=-Y_TRAVEL * u, car=0.0, clift=CASE_LIFT_65, active=0, charged=(0,)))
-    add("10/12 Withdraw Fork & Close VHB Draft Cover", 0.70,
+    add("10/12 Withdraw Cradle & Close VHB Draft Cover", 0.70,
         lambda u: st(cov=COVER_STROKE * (1.0 - u), car=0.0, clift=CASE_LIFT_65, active=0, charged=(0,)))
-    # 11. Lower charged Case #01 clear of Lyman insert & rotate carousel +30° -> Case #02
-    add("11/12 Lower Charged Case (-9 mm Clear)", 0.60,
+    # 11. Lower charged Case #01 clear of Lyman insert & rotate direct-drive carousel +30° -> Case #02
+    add("11/12 Lower Charged Case (-8 mm Clear)", 0.55,
         lambda u: st(car=0.0, clift=CASE_LIFT_65 * (1.0 - u), active=0, charged=(0,)))
-    add("11/12 Rotate 4:1 Carousel (+30°) → Case #02", 0.85,
+    add("11/12 Direct-Drive Carousel (+30°) → Case #02", 0.80,
         lambda u: st(car=30.0 * u, clift=0.0, active=1, charged=(0,)))
     # 12. Raise Case #02 into Lyman insert
-    add("12/12 Raise Case #02 Into Lyman Insert — Ready!", 0.70,
+    add("12/12 Raise Case #02 Into Lyman Insert — Ready!", 0.65,
         lambda u: st(car=30.0, clift=CASE_LIFT_65 * u, active=1, charged=(0,)))
     add("12/12 Case #02 Seated — Ready for Next Charge", 0.50,
         lambda u: st(car=30.0, clift=CASE_LIFT_65, active=1, charged=(0,)))
@@ -145,7 +149,9 @@ def _apply_frame(doc, v6_mod, d):
 
 def setup_hero_camera(doc, v6_mod):
     view = Gui.ActiveDocument.ActiveView
-    v6_mod.apply_v6_state(doc, cov_z=COVER_STROKE, y_off=-Y_TRAVEL / 2.0, z_lift=LIFT_STROKE,
+    view.setAnimationEnabled(False)
+    view.setCameraType("Orthographic")
+    v6_mod.apply_v6_state(doc, cov_z=COVER_STROKE, y_off=-Y_TRAVEL / 2.0, z_lift=LIFT_DUMP,
                           dump_deg=0.0, carry=False, car_deg=0.0, case_lift=CASE_LIFT_65, active_case_idx=0)
     view.viewIsometric()
     view.fitAll()
