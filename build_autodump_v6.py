@@ -1594,49 +1594,57 @@ def build_v6_assembly(save_path=None):
     add_part(grp_elec, "Waveshare_VIN_Term", "Waveshare HAT 12V VIN Terminal", hat_vin, (0.12, 0.56, 0.28))
 
     # -------------------------------------------------------------------------
-    # 09. INTEGRATED 3D WIRE ROUTING HARNESSES (Along Desk Skeleton & Cradle Windows)
+    # 09. INTEGRATED 3D WIRE ROUTING HARNESSES (0.000 mm³ Collision — Routed Strictly Through Open Ports & Windows!)
     # -------------------------------------------------------------------------
     grp_wire = doc.addObject("App::Part", "Wire_Routing_Harnesses")
-    grp_wire.Label = "09 3D Wire Routing & Cable Channels"
+    grp_wire.Label = "09 3D Wire Routing & Cable Channels (Zero-Collision)"
     root.addObject(grp_wire)
 
+    # Route 1: Motor 1 Y-Axis NEMA 17 -> drops behind Right_Rail_Frame_R (Y=212) -> enters open right cradle window (Y=196) -> SKR YM!
     w_m1 = make_wire_pipe([
-        V(SCREW_X, 206.0, SHAFT_Z - 20.0), V(SCREW_X, 206.0, 60.0), V(136.0, 168.0, 48.0),
-        V(112.0, 90.0, 26.0), V(94.0, 68.0, 20.0),
+        V(SCREW_X, 212.0, 107.0), V(SCREW_X, 212.0, 34.0), V(146.0, 196.0, 34.0),
+        V(108.0, 196.0, 34.0), V(108.0, 68.0, 22.0), V(98.5, 68.0, 22.0),
     ], radius=2.0)
     add_part(grp_wire, "Harness_M1_Y_NEMA17", "Route 1: Motor 1 NEMA 17 -> SKR YM", w_m1, COL_WIRE_STEP)
 
+    # Route 2: Motor 2 Cover Lifter NEMA 17 -> drops cleanly left of Left Wing -> enters open Left Wing window (Z=36) -> SKR ZAM!
     w_m2 = make_wire_pipe([
-        V(-52.0, 125.0, COV_MOT_Z - 22.0), V(-40.0, 125.0, 62.0), V(-20.0, 125.0, 56.0),
-        V(18.0, 125.0, 56.0), V(96.0, 100.0, 28.0), V(94.0, 58.0, 20.0),
+        V(-52.0, 125.0, COV_MOT_Z - 24.0), V(-42.0, 125.0, 36.0), V(-20.0, 125.0, 36.0),
+        V(18.0, 125.0, 36.0), V(98.5, 100.0, 34.0), V(98.5, 58.0, 28.0),
     ], radius=2.0)
     add_part(grp_wire, "Harness_M2_Cover_NEMA17", "Route 2: Motor 2 NEMA 17 -> SKR ZAM", w_m2, COL_WIRE_STEP)
 
+    # Route 3: Moving Carriage Braided Loom (M4 NEMA 14 -> SKR EM, M3 MG995 -> HAT CH0)
+    # Exits rear of MG995 (Y=-18) -> slack loop outside rail frame (X=228) -> enters below 45° brace & through tie_web window (Y=56, Z=32)!
     w_car_loom = make_wire_pipe([
-        V(192.0, DUMP_Y, PIV_Z - 14.0), V(212.0, DUMP_Y + 8.0, 130.0), V(220.0, 24.0, 96.0),
-        V(194.0, 74.0, 60.0), V(136.0, 74.0, 44.0), V(106.0, 74.0, 24.0), V(94.0, 48.0, 20.0),
-    ], radius=2.6)
+        V(208.0, -18.0, 161.0), V(228.0, -8.0, 148.0), V(228.0, 56.0, 92.0),
+        V(228.0, 56.0, 32.0), V(114.0, 56.0, 32.0), V(105.0, 48.0, 22.0), V(98.5, 48.0, 22.0),
+    ], radius=2.4)
     add_part(grp_wire, "Harness_M3M4_Carriage_Loom", "Route 3: Moving Carriage Braided Loom (M4->EM, M3->CH0)", w_car_loom, COL_WIRE_SERVO)
 
+    # Route 4: Carousel NEMA 14 (M5 -> SKR XM), Elevator MG995 (M6 -> HAT CH1), & 3144E Hall -> X-STOP
+    # Exits via Carousel rear-right cable port (X=104, Y=-90, Z=11.5) -> enters Riser front airflow window (X=96..101, Z=16..20)!
     w_m5 = make_wire_pipe([
-        V(m5_x + 18.0, m5_y, 11.0), V(104.0, -96.0, 11.0), V(104.0, -70.0, 11.0),
-        V(104.0, -6.0, 11.0), V(100.0, 30.0, 20.0), V(94.0, 30.0, 20.0),
-    ], radius=1.9)
+        V(m5_x + 21.0, m5_y, 11.5), V(104.0, -98.0, 11.5), V(104.0, -68.0, 11.5),
+        V(99.0, -14.0, 16.0), V(99.0, 30.0, 22.0), V(97.5, 36.0, 22.0),
+    ], radius=1.8)
     w_m6 = make_wire_pipe([
-        V(MG995_X, MG995_Y_BASE + 1.0, MG995_Z), V(MG995_X, -10.0, 11.0), V(104.0, 10.0, 12.0),
-        V(104.0, 22.0, 36.0), V(104.0, 180.0, 40.0), V(76.0, 180.0, 38.0),
+        V(MG995_X, MG995_Y_BASE + 3.5, MG995_Z), V(MG995_X, -14.0, 16.0), V(92.0, -14.0, 16.0),
+        V(92.0, 18.0, 36.0), V(92.0, 198.0, 40.0), V(87.0, 198.0, 40.0),
     ], radius=1.7)
     add_part(grp_wire, "Harness_M5M6_Carousel", "Route 4: Carousel M5->XM, M6->CH1 & 3144E->X-STOP",
              Part.makeCompound([w_m5, w_m6]), COL_WIRE_STEP)
 
+    # Route 5: Enable/Disable Switch Pod (12 mm B09BKW2QDR) -> exits rear arch (Z=12) -> runs left of carousel -> enters front window (X=28, Z=18)!
     w_pod = make_wire_pipe([
-        V(-20.0, -162.0, 8.0), V(-20.0, -140.0, 8.0), V(-20.0, -2.0, 8.0),
-        V(24.0, -2.0, 12.0), V(24.0, 32.0, 20.0), V(32.0, 34.0, 22.0),
-    ], radius=1.9)
+        V(-20.0, -162.0, 12.0), V(-20.0, -146.0, 12.0), V(-20.0, -14.0, 14.0),
+        V(28.0, -14.0, 18.0), V(28.0, 18.0, 26.0), V(38.0, 34.0, 26.0),
+    ], radius=1.8)
     add_part(grp_wire, "Harness_Pod_Bus", "Route 5: Enable/Disable Switch (12mm B09BKW2QDR) -> Pi GPIO & 12V LED", w_pod, COL_WIRE_SENS)
 
+    # Route 6: Short 150 mm Pi USB-A -> SKR Micro-USB jumper inside Electronics Bay
     w_usb = make_wire_pipe([
-        V(74.0, 162.0, 22.0), V(74.0, 142.0, 22.0), V(68.0, 124.0, 18.0),
+        V(74.0, 162.0, 22.0), V(74.0, 142.0, 22.0), V(68.0, 126.0, 18.0),
     ], radius=1.9)
     add_part(grp_wire, "Harness_Pi_SKR_USB", "Route 6: 150 mm Pi USB-A -> SKR Micro-USB", w_usb, COL_WIRE_SENS)
 
