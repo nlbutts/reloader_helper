@@ -48,9 +48,9 @@ V6_PARAMS = {
     "Pick_Center_Y":      121.0,
     "Dump_Center_Y":      -72.0,    # 193 mm stroke fits uncut B0BK4JMM2K 300 mm rods cleanly
     "Y_Travel":           193.0,
-    # Compact VHB Cover Lifter
-    "Cover_Lift_Stroke":   60.0,    # Clears lifted pan + fork by >22 mm (column only 148 mm tall!)
-    "Cover_Column_H":     148.0,
+    # Compact VHB Cover Lifter (Real m=1.5 14T Involute Pinion + 20T Rack + Captive Dovetail + 4x M4 Base Bolts!)
+    "Cover_Lift_Stroke":   60.0,    # Clears lifted pan + fork by >19 mm (column 158 mm long, prints flat 100% support-free!)
+    "Cover_Column_H":     158.0,
     # Pan Short-Lift & Fork (for real 88x60.5x17.5 mm RCBS pan on platen Z = 78 + 64 = 142.0 mm)
     "Short_Lift_Stroke":   14.0,    # 7.0 mm MG995 cam: +5.5 mm at scale (clears dispense tube), +14 mm at dump (clears funnel 0..170°!)
     "Fork_Pivot_Z":       168.0,    # Straight horizontal from NEMA 14 into Pan_Fork (ZERO drop strut!)
@@ -282,11 +282,14 @@ def make_snap_clip_features(mod_wall_pt, into_mod_dir, tan_dir,
     return host_add, host_cut, mod_cut
 
 
-def make_nema17_shape(face_center, shaft_dir, body_len=38.0, shaft_len=23.5):
+def make_nema17_shape(face_center, shaft_dir, body_len=38.0, shaft_len=23.5, d_flat_dir=None):
     w = 42.3
     body = Part.makeBox(w, w, body_len, V(-w / 2.0, -w / 2.0, -body_len))
     pilot = Part.makeCylinder(11.0, 2.0, V(0, 0, 0), V(0, 0, 1))
     shaft = Part.makeCylinder(2.5, shaft_len, V(0, 0, 0), V(0, 0, 1))
+    if d_flat_dir is not None:
+        # Real STEPPERONLINE 17HE15-1504S 0.5 mm D-shaft flat (2.0 mm from axis, along local -X when shaft_dir=+X -> maps to +Z!)
+        shaft = shaft.cut(Part.makeBox(2.0, 8.0, shaft_len - 2.0, V(-4.0, -4.0, 3.0)))
     shp = body.fuse(pilot).fuse(shaft).removeSplitter()
     shp.Placement = App.Placement(face_center, App.Rotation(V(0, 0, 1), shaft_dir))
     return shp
@@ -309,6 +312,90 @@ def make_nema14_round_shape(face_center, shaft_dir, ear_angle_deg=0.0, body_len=
         rot = rot.multiply(App.Rotation(V(0, 0, 1), ear_angle_deg))
     shp.Placement = App.Placement(face_center, rot)
     return shp
+
+
+def make_involute_pinion_x(module_m=1.5, teeth=14, face_w=8.0, hub_w=5.5, hub_r=7.8,
+                           alpha_deg=20.0, flank_clear=0.10, bore_r=2.60, d_flat=2.15):
+    """True 20° involute spur pinion extruded along +X (gear X=0..face_w, D-hub X=face_w..face_w+hub_w).
+    Built in local coords around origin (0,0,0) with tooth #0 pointing straight along +Y so rotating
+    +deg around +X rolls +Y teeth straight UP (+Z) in exact 1:1 lockstep with a +Y vertical rack!
+    Includes keyed Ø5.20 mm D-shaft bore and radial Ø4.2 mm M3 heat-set set-screw bore in the hub.
+    """
+    alpha = math.radians(alpha_deg)
+    r_p = 0.5 * module_m * teeth
+    r_b = r_p * math.cos(alpha)
+    r_a = r_p + 1.0 * module_m
+    r_f = r_p - 1.25 * module_m
+    inv_a = math.tan(alpha) - alpha
+    half_ang_p = (math.pi / (2.0 * teeth)) - (flank_clear / r_p)
+    half_ang_b = half_ang_p + inv_a
+
+    def involute_theta(r):
+        if r <= r_b:
+            return half_ang_b
+        phi = math.acos(min(1.0, r_b / r))
+        return half_ang_b - (math.tan(phi) - phi)
+
+    n_steps = 6
+    r_start = max(r_b, r_f)
+    r_vals = [r_start + (r_a - r_start) * i / float(n_steps) for i in range(n_steps + 1)]
+    pts = []
+    for k in range(teeth):
+        c_ang = k * 2.0 * math.pi / float(teeth)
+        # Root fillet start (right side of previous valley)
+        ang_r0 = c_ang - involute_theta(r_start) - 0.03
+        pts.append(V(0.0, r_f * math.cos(ang_r0), r_f * math.sin(ang_r0)))
+        # Right flank rising r_start -> r_a
+        for r in r_vals:
+            a = c_ang - involute_theta(r)
+            pts.append(V(0.0, r * math.cos(a), r * math.sin(a)))
+        # Left flank descending r_a -> r_start
+        for r in reversed(r_vals):
+            a = c_ang + involute_theta(r)
+            pts.append(V(0.0, r * math.cos(a), r * math.sin(a)))
+        # Root fillet end
+        ang_l0 = c_ang + involute_theta(r_start) + 0.03
+        pts.append(V(0.0, r_f * math.cos(ang_l0), r_f * math.sin(ang_l0)))
+    pts.append(pts[0])
+    gear_face = Part.Face(Part.makePolygon(pts))
+    gear = gear_face.extrude(V(face_w, 0, 0))
+    hub  = Part.makeCylinder(hub_r, hub_w, V(face_w, 0, 0), V(1, 0, 0))
+    shp  = gear.fuse(hub)
+    # Keyed D-shaft bore (Ø5.20 mm, D-flat on +Z at Z = +d_flat) through gear + hub
+    d_bore = Part.makeCylinder(bore_r, face_w + hub_w + 2.0, V(-1.0, 0, 0), V(1, 0, 0)).cut(
+             Part.makeBox(face_w + hub_w + 4.0, 8.0, 4.0, V(-2.0, -4.0, d_flat)))
+    shp = shp.cut(d_bore)
+    # Radial M3 heat-set insert set-screw bore (Ø4.2 mm) pressing onto the +Z D-flat!
+    shp = shp.cut(Part.makeCylinder(2.1, hub_r + 2.0, V(face_w + hub_w * 0.5, 0.0, d_flat - 0.2), V(0, 0, 1)))
+    return shp.removeSplitter()
+
+
+def make_rack_profile_x(x0, face_w, y_pitch, y_back, z_centers, module_m=1.5, alpha_deg=20.0, flank_clear=0.10):
+    """True 20° vertical rack teeth facing -Y (tip at y_pitch - m, root at y_pitch + 1.25*m, spine to y_back).
+    Extruded along +X from x0 .. x0 + face_w. Meshes cleanly with make_involute_pinion_x!
+    """
+    p = math.pi * module_m
+    a = 1.0 * module_m
+    d = 1.25 * module_m
+    tan_a = math.tan(math.radians(alpha_deg))
+    hw_p = 0.25 * p - flank_clear
+    hw_tip = max(0.35, hw_p - a * tan_a)
+    hw_root = min(0.49 * p, hw_p + d * tan_a)
+    y_tip  = y_pitch - a
+    y_root = y_pitch + d
+    z_min = min(z_centers) - 0.5 * p
+    z_max = max(z_centers) + 0.5 * p
+    pts = [V(x0, y_back, z_min), V(x0, y_root, z_min)]
+    for zc in sorted(z_centers):
+        pts.append(V(x0, y_root, zc - hw_root))
+        pts.append(V(x0, y_tip,  zc - hw_tip))
+        pts.append(V(x0, y_tip,  zc + hw_tip))
+        pts.append(V(x0, y_root, zc + hw_root))
+    pts.append(V(x0, y_root, z_max))
+    pts.append(V(x0, y_back, z_max))
+    pts.append(pts[0])
+    face = Part.Face(Part.makePolygon(pts))
+    return face.extrude(V(face_w, 0, 0))
 
 
 def make_spur_gear_visual(center, axis_dir, pitch_r, teeth, thick, bore_r=2.6, rot_deg=0.0):
@@ -569,6 +656,10 @@ def build_v6_assembly(save_path=None):
     for fx_m4 in (CX - 25.0, CX + 25.0):
         for fz_m4 in (61.5, 72.0):
             rail_holes.append(Part.makeCylinder(2.8, 9.0, V(fx_m4, -4.5, fz_m4), V(0, 1, 0)))
+    # - 4x M4 inserts in Riser_Cradle_Front Left Wing top deck (Z = 69.5..78.0) to bolt Cover_Lifter_Column!
+    for lx_m4 in (-27.5, -10.5):
+        for ly_m4 in (104.0, 146.0):
+            rail_holes.append(Part.makeCylinder(2.8, 9.0, V(lx_m4, ly_m4, Z_CM - 8.5)))
     cradle_full = cradle_full.cut(Part.makeCompound(rail_holes)).removeSplitter()
 
     # Keep the 4 Bambu P1S printable cradle modules cleanly separated right inside the CAD!
@@ -650,45 +741,123 @@ def build_v6_assembly(save_path=None):
     add_part(grp_base, "Right_Rail_Frame_R",   "Interlocking Right Rail Frame Rear (112 mm, M4 Inserts, Dovetails + Clips)", c_rail_r.removeSplitter(), (0.34, 0.39, 0.44))
 
     # -------------------------------------------------------------------------
-    # 02. COMPACT VHB COVER LIFTER (Column ONLY 152 mm tall! Laid flat to print!)
-    #     Motor 2: STEPPERONLINE NEMA 17 (SKR ZAM + Z-DIAG)
+    # 02. TRUE RACK-AND-PINION + CAPTIVE DOVETAIL COVER LIFTER (100% FUNCTIONAL & SUPPORT-FREE!)
+    #     - Bolted to Riser_Cradle_Front Left Wing via 4x counterbored M4 bolts into M4 heat-set inserts!
+    #     - Motor 2: STEPPERONLINE NEMA 17 (SKR ZAM + Z-DIAG) bolted via 4x counterbored M3 holes (31x31 mm)!
+    #     - Real m=1.5 mm 14T 20° involute pinion (keyed D-hub + M3 set-screw insert) meshing w/ real 20T vertical rack!
+    #     - Front 45° captive dovetail rail + rear rack-backup guide wall (ZERO tooth skip, ZERO binding, 0.30 mm clearance!)
     # -------------------------------------------------------------------------
     grp_cov_fix = doc.addObject("App::Part", "Cover_Lifter_Fixed")
-    grp_cov_fix.Label = "02a Compact Cover Lifter Column (152 mm) & NEMA 17"
+    grp_cov_fix.Label = "02a Cover Lifter Column (4x M4 Base + 4x M3 NEMA17 + Real 14T Pinion)"
     root.addObject(grp_cov_fix)
 
-    col_h = P["Cover_Column_H"]  # 152 mm (Z = 92 .. 244 mm!)
-    pin_z = Z_CM + 92.0          # 184.0 mm (right beside mid-stroke rack!)
-    stop_z = Z_CM + 55.0         # 147.0 mm bottom stop bumper!
-    col_back = Part.makeBox(12.0, 32.0, col_h, V(-34.0, 109.0, Z_CM))
-    col_rail = Part.makeBox(8.0, 16.0, col_h - 4.0, V(-22.0, 117.0, Z_CM + 2.0))
-    col_bot  = Part.makeBox(26.0, 36.0, 10.0, V(-34.0, 107.0, Z_CM))
-    col_top  = Part.makeBox(26.0, 36.0, 8.0, V(-34.0, 107.0, Z_CM + col_h - 8.0))
-    col_stop = Part.makeBox(14.0, 20.0, 8.0, V(-22.0, 115.0, stop_z))
-    n17_flange = Part.makeBox(12.0, 48.0, 48.0, V(-34.0, 125.0 - 24.0, pin_z - 24.0))
-    n17_flange = n17_flange.cut(Part.makeCylinder(11.5, 16.0, V(-36.0, 125.0, pin_z), V(1, 0, 0)))
-    add_part(grp_cov_fix, "Cover_Lifter_Column", "Compact Cover Lifter Column (152 mm, Print Flat)",
-             col_back.fuse(col_rail).fuse(col_bot).fuse(col_top).fuse(col_stop).fuse(n17_flange).removeSplitter(), COL_PRINT_ORG)
+    col_h = P["Cover_Column_H"]      # 158.0 mm (Z = 78.0 .. 236.0 mm)
+    COV_MOT_Y = 125.0                # Centered on Left Wing (Y=99..151)
+    COV_MOT_Z = Z_CM + 88.0          # 166.0 mm (pinion shaft centerline!)
+    COV_MOD   = 1.5                  # True module 1.5 mm 20° involute gear/rack
+    COV_TEETH = 14                   # PCD = 21.0 mm, R_p = 10.5 mm, OD = 24.0 mm (Y=113..137)
+    COV_RP    = 0.5 * COV_MOD * COV_TEETH  # 10.5 mm
+    COV_PITCH = math.pi * COV_MOD    # 4.71239 mm
 
-    cov_n17 = make_nema17_shape(V(-34.3, 125.0, pin_z), V(1, 0, 0), body_len=38.0, shaft_len=23.5)
-    add_part(grp_cov_fix, "Cover_Lift_NEMA17", "Motor 2: NEMA 17 Cover Lifter (SKR ZAM)", cov_n17, COL_STEPPER_BLK)
+    # 1. Cover_Lifter_Column (prints 100% support-free laid flat on X = -34.0 face!)
+    #    - 30 x 52 x 8 mm base foot (X=-34..-4, Y=99..151, Z=78..86) w/ 4x counterbored M4 holes!
+    col_foot  = Part.makeBox(30.0, 52.0, 8.0, V(-34.0, 99.0, Z_CM))
+    #    - Lower waist (Z=86..106, Y=111..139) leaves 100% open vertical hex-key clearance for all 4x M4 base bolts!
+    col_waist = Part.makeBox(8.0, 28.0, 22.0, V(-34.0, 111.0, Z_CM + 8.0))
+    #    - Main vertical spine & NEMA 17 flange (X=-34..-26, Y=103..149, Z=106..236)
+    col_spine = Part.makeBox(8.0, 46.0, col_h - 28.0, V(-34.0, 103.0, Z_CM + 28.0))
+    #    - Front 45° captive dovetail guide rail (X=-26..-13, centered on Y=108.0, Z=106..234 -> +1.5 mm clear of pinion!)
+    dv_prof = [
+        V(-26.5, 106.0, Z_CM + 28.0),
+        V(-19.0, 106.0, Z_CM + 28.0),
+        V(-16.0, 104.5, Z_CM + 28.0),
+        V(-13.0, 104.5, Z_CM + 28.0),
+        V(-13.0, 111.5, Z_CM + 28.0),
+        V(-16.0, 111.5, Z_CM + 28.0),
+        V(-19.0, 110.0, Z_CM + 28.0),
+        V(-26.5, 110.0, Z_CM + 28.0),
+        V(-26.5, 106.0, Z_CM + 28.0),
+    ]
+    col_dv_rail = Part.Face(Part.makePolygon(dv_prof)).extrude(V(0, 0, col_h - 30.0))
+    #    - Rear rack-backup guide wall (X=-26..-13, Y=144.0..149.0, Z=106..234 -> traps rack back @ 143.65, ZERO tooth skip!)
+    col_rear_wall = Part.makeBox(13.0, 5.0, col_h - 30.0, V(-26.0, 144.0, Z_CM + 28.0))
+    #    - Bottom StallGuard homing stop bumper (Z=86..90.4, Y=136..141.5 -> stops rack bottom @ 90.6, clears rear M4 wrench!)
+    col_bot_stop  = Part.makeBox(13.0, 5.5, 4.4, V(-26.0, 136.0, Z_CM + 8.0))
+    col_shp = col_foot.fuse(col_waist).fuse(col_spine).fuse(col_dv_rail).fuse(col_rear_wall).fuse(col_bot_stop)
+    #    - Cut Ø23.0 mm NEMA 17 pilot bore + 4x REAL counterbored M3 holes (31x31 mm @ Y=125±15.5, Z=166±15.5)!
+    col_shp = col_shp.cut(Part.makeCylinder(11.5, 14.0, V(-36.0, COV_MOT_Y, COV_MOT_Z), V(1, 0, 0)))
+    for dy_17 in (-15.5, +15.5):
+        for dz_17 in (-15.5, +15.5):
+            col_shp = col_shp.cut(Part.makeCylinder(1.7, 14.0, V(-36.0, COV_MOT_Y + dy_17, COV_MOT_Z + dz_17), V(1, 0, 0)))
+            col_shp = col_shp.cut(Part.makeCylinder(3.1,  3.5, V(-29.0, COV_MOT_Y + dy_17, COV_MOT_Z + dz_17), V(1, 0, 0)))
+    #    - Cut 4x REAL counterbored M4 base mounting holes (Ø4.4 mm thru + Ø8.0 x 2.5 mm top counterbore) matching Left Wing inserts!
+    for lx_m4 in (-27.5, -10.5):
+        for ly_m4 in (104.0, 146.0):
+            col_shp = col_shp.cut(Part.makeCylinder(2.2, 12.0, V(lx_m4, ly_m4, Z_CM - 1.0)))
+            col_shp = col_shp.cut(Part.makeCylinder(4.0,  3.5, V(lx_m4, ly_m4, Z_CM + 5.5)))
+    add_part(grp_cov_fix, "Cover_Lifter_Column", "Cover Lifter Column (4x M4 Base, 4x M3 NEMA17, Captive Dovetail)",
+             col_shp.removeSplitter(), COL_PRINT_ORG)
 
-    pinion = make_spur_gear_visual(V(-21.5, 125.0, pin_z), V(1, 0, 0), pitch_r=12.0, teeth=16, thick=8.0, bore_r=2.6)
-    add_part(grp_cov_fix, "Cover_Lift_Pinion", "Cover Lifter Pinion (Ø24 mm 16T)", pinion, COL_PRINT_BLUE)
+    # 2. Motor 2: STEPPERONLINE NEMA 17 mounted flush on X = -34.0 mm (body X=-72..-34, D-shaft X=-34..-10.5!)
+    cov_n17 = make_nema17_shape(V(-34.0, COV_MOT_Y, COV_MOT_Z), V(1, 0, 0), body_len=38.0, shaft_len=23.5, d_flat_dir="+Z")
+    add_part(grp_cov_fix, "Cover_Lift_NEMA17", "Motor 2: NEMA 17 Cover Lifter (SKR ZAM, 4x M3 Bolted)", cov_n17, COL_STEPPER_BLK)
 
+    # 3. True 20° Involute 14T Pinion (m=1.5 mm, PCD=21.0 mm, X=-24.0..-16.0, D-hub X=-16.0..-10.5 w/ M3 set-screw insert!)
+    pinion_local = make_involute_pinion_x(module_m=COV_MOD, teeth=COV_TEETH, face_w=8.0, hub_w=5.5,
+                                          hub_r=7.8, alpha_deg=20.0, flank_clear=0.10)
+    pinion_obj = add_part(grp_cov_fix, "Cover_Lift_Pinion", "True 20° Involute Pinion (14T m=1.5, Keyed D-Hub + M3 Insert)",
+                          pinion_local, COL_PRINT_BLUE)
+    pinion_obj.Placement = App.Placement(V(-24.0, COV_MOT_Y, COV_MOT_Z), App.Rotation())
+
+    # 4. Cover_VHB_Carriage: Real 20-Tooth Vertical Rack + Captive Dovetail Shoe + Side Bridge + VHB Cover Pad!
+    #    - Prints 100% support-free laid flat on X = -24.0 (rack teeth lie flat in XY print plane!)
     grp_cov_mov = doc.addObject("App::Part", "Cover_Lifter_Moving")
-    grp_cov_mov.Label = "02b VHB Cover Carriage + Clear Cover"
+    grp_cov_mov.Label = "02b VHB Cover Carriage (Real 20T Rack + Captive Dovetail) + Clear Cover"
     root.addObject(grp_cov_mov)
 
-    c_z0 = stop_z + 8.0  # 155.0 mm (sits cleanly on bottom stop!)
-    c_car      = Part.makeBox(14.0, 34.0, 34.0, V(-22.0, 108.0, c_z0))
-    c_rack     = Part.makeBox(7.0, 8.0, 82.0, V(-21.0, 137.5, c_z0))
-    c_rack_tie = Part.makeBox(7.0, 10.0, 14.0, V(-21.0, 130.0, c_z0 + 10.0))
-    c_arm      = Part.makeBox(21.5, 22.0, 10.0, V(-8.0, 114.0, c_z0 + 13.0))
-    c_pad      = Part.makeBox(3.5, 36.0, 28.0, V(10.0, 107.0, c_z0 + 4.0))
-    c_lip      = Part.makeBox(4.5, 24.0, 2.5, V(10.0, 113.0, c_z0 + 1.5))
-    add_part(grp_cov_mov, "Cover_VHB_Carriage", "Compact VHB Cover Lifter Carriage",
-             c_car.fuse(c_rack).fuse(c_rack_tie).fuse(c_arm).fuse(c_pad).fuse(c_lip), COL_PRINT_ORG)
+    #    4a. Real 20-tooth vertical rack (m=1.5 mm, X=-24.0..-16.0, Y_pitch=135.75 [+0.25 backlash], back Y=143.65!)
+    #        Z centers placed at COV_MOT_Z + (k - 15.5)*pitch (Z=92.9..182.5 -> +16.5 mm above & 73 mm below at cov_z=0!)
+    rack_y_pitch = COV_MOT_Y + COV_RP + 0.25   # 135.75 mm
+    rack_z_list  = [COV_MOT_Z + (k - 15.5) * COV_PITCH for k in range(20)]
+    c_rack = make_rack_profile_x(x0=-24.0, face_w=8.0, y_pitch=rack_y_pitch, y_back=143.65,
+                                 z_centers=rack_z_list, module_m=COV_MOD, alpha_deg=20.0, flank_clear=0.10)
+    #    4b. Front captive dovetail shoe wrapping column's front 45° dovetail rail w/ 0.30 mm clearance on every face!
+    #        Spans Z=112..178 mm (66 mm bearing length -> >2:1 anti-bind ratio!), X=-24.0..-9.5, Y=101.8..112.4 (+0.6 mm clear of pinion!)
+    shoe_z0, shoe_h = 112.0, 66.0
+    shoe_outer = Part.makeBox(14.5, 10.6, shoe_h, V(-24.0, 101.8, shoe_z0))
+    #        Cut matching dovetail pocket (+0.30 mm clearance around col_dv_rail!)
+    dv_cut = [
+        V(-25.0, 105.7, shoe_z0 - 1.0),
+        V(-19.1, 105.7, shoe_z0 - 1.0),
+        V(-16.1, 104.2, shoe_z0 - 1.0),
+        V(-12.7, 104.2, shoe_z0 - 1.0),
+        V(-12.7, 111.8, shoe_z0 - 1.0),
+        V(-16.1, 111.8, shoe_z0 - 1.0),
+        V(-19.1, 110.3, shoe_z0 - 1.0),
+        V(-25.0, 110.3, shoe_z0 - 1.0),
+        V(-25.0, 105.7, shoe_z0 - 1.0),
+    ]
+    c_shoe = shoe_outer.cut(Part.Face(Part.makePolygon(dv_cut)).extrude(V(0, 0, shoe_h + 2.0)))
+    #    4c. Rear rack-to-bridge tie wall (X=-16.0..-9.5, Y=138.8..143.65, Z=136..178 -> +1.8 mm clear of pinion tips @ 137.0!)
+    c_rack_ext = Part.makeBox(6.5, 4.85, 42.0, V(-16.0, 138.8, 136.0))
+    #    4d. Side bridge plate clearing pinion hub & NEMA 17 shaft tip (X=-9.5..-3.5 -> +1.0 mm clear of shaft @ -10.5!)
+    c_bridge = Part.makeBox(6.0, 41.85, 42.0, V(-9.5, 101.8, 136.0))
+    #    4e. VHB cover arm with 45° support-free flare out to 36 x 28 mm VHB pad (X=+10.0..+13.5, Y=107..143, Z=145..173)
+    c_z0 = Z_CM + 63.0  # 141.0 mm (exact match to CM_Draft_Cover flat left side wall!)
+    arm_w0 = Part.makePolygon([
+        V(-3.5, 114.0, c_z0 + 11.0), V(-3.5, 136.0, c_z0 + 11.0),
+        V(-3.5, 136.0, c_z0 + 25.0), V(-3.5, 114.0, c_z0 + 25.0), V(-3.5, 114.0, c_z0 + 11.0)
+    ])
+    arm_w1 = Part.makePolygon([
+        V(10.0, 107.0, c_z0 + 4.0), V(10.0, 143.0, c_z0 + 4.0),
+        V(10.0, 143.0, c_z0 + 32.0), V(10.0, 107.0, c_z0 + 32.0), V(10.0, 107.0, c_z0 + 4.0)
+    ])
+    c_arm = Part.makeLoft([arm_w0, arm_w1], True, True)
+    c_pad = Part.makeBox(3.5, 36.0, 28.0, V(10.0, 107.0, c_z0 + 4.0))
+    c_lip = Part.makeBox(4.5, 24.0,  2.5, V(10.0, 113.0, c_z0 + 1.5))
+    c_car_full = c_rack.fuse(c_shoe).fuse(c_rack_ext).fuse(c_bridge).fuse(c_arm).fuse(c_pad).fuse(c_lip).removeSplitter()
+    add_part(grp_cov_mov, "Cover_VHB_Carriage", "VHB Cover Carriage (Real 20T Rack + Captive Dovetail Shoe)",
+             c_car_full, COL_PRINT_ORG)
 
     vhb_tape = Part.makeBox(1.5, 32.0, 24.0, V(13.5, 109.0, c_z0 + 6.0))
     add_part(grp_cov_mov, "VHB_Tape_Pad", "3M VHB Foam Tape (32x24x1.5)", vhb_tape, COL_VHB_RED)
@@ -1329,7 +1498,7 @@ def build_v6_assembly(save_path=None):
     add_part(grp_wire, "Harness_M1_Y_NEMA17", "Route 1: Motor 1 NEMA 17 -> SKR YM", w_m1, COL_WIRE_STEP)
 
     w_m2 = make_wire_pipe([
-        V(-52.0, 125.0, pin_z - 22.0), V(-40.0, 125.0, 62.0), V(-20.0, 125.0, 56.0),
+        V(-52.0, 125.0, COV_MOT_Z - 22.0), V(-40.0, 125.0, 62.0), V(-20.0, 125.0, 56.0),
         V(18.0, 125.0, 56.0), V(96.0, 100.0, 28.0), V(94.0, 58.0, 20.0),
     ], radius=2.0)
     add_part(grp_wire, "Harness_M2_Cover_NEMA17", "Route 2: Motor 2 NEMA 17 -> SKR ZAM", w_m2, COL_WIRE_STEP)
@@ -1397,11 +1566,11 @@ def apply_v6_state(doc, cov_z=0.0, y_off=-193.0, z_lift=0.0, dump_deg=0.0,
     elev_grp  = doc.getObject("Case_Elevator_Moving")
     start_btn = doc.getObject("Start_Push_Button")
 
-    pin_z = P["CM_Elevation_Z"] + 92.0
+    pin_z = P["CM_Elevation_Z"] + 88.0  # 166.0 mm (14T m=1.5 involute pinion, R_p=10.5 mm)
     cov_mov.Placement = App.Placement(V(0, 0, cov_z), App.Rotation())
     if pinion:
-        pc = V(-21.5, 125.0, pin_z)
-        R_pin = App.Rotation(V(1, 0, 0), math.degrees(cov_z / 12.0)).multiply(App.Rotation(V(0, 0, 1), V(1, 0, 0)))
+        pc = V(-24.0, 125.0, pin_z)
+        R_pin = App.Rotation(V(1, 0, 0), +math.degrees(cov_z / 10.5))
         pinion.Placement = App.Placement(pc, R_pin)
 
     y_mov.Placement = App.Placement(V(0, y_off, 0), App.Rotation())

@@ -145,7 +145,7 @@ PLATES = [
             ("13_Short_Lift_Block.stl",             172.0, 146.0, 90.0, {"wall_loops": "5", "sparse_infill_density": "40%"}),
             ("11_Y_NEMA17_Bracket.stl",             224.0, 146.0, 90.0, {"wall_loops": "5", "sparse_infill_density": "40%"}),
             ("15_Pan_Fork_DirectDrive.stl",         104.0,  64.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "40%"}),
-            ("09_Cover_Lift_Pinion_16T.stl",        210.0,  90.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
+            ("09_Cover_Lift_Pinion_14T.stl",        210.0,  90.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
             ("16_Lift_Cam_70_MG995.stl",            202.0,  58.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
             ("22_Elevator_Cam_65mm_MG995.stl",      228.0,  58.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),
             ("21_Elevator_Plunger_Slotted_72mm.stl",214.0,  34.0, 0.0, {"wall_loops": "5", "sparse_infill_density": "100%"}),

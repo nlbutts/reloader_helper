@@ -87,10 +87,10 @@ def export_all_v6_stls(doc=None, out_dir=None):
         ("05_Right_Rail_Frame_Front.stl",                reorigin_flat(raw("Right_Rail_Frame_F"))),
         ("06_Right_Rail_Frame_Rear.stl",                 reorigin_flat(raw("Right_Rail_Frame_R"))),
         ("07_Electronics_Tray.stl",                      reorigin_flat(raw("Electronics_Tray"))),
-        # 3. Compact Cover Lifter (148 mm column laid flat!)
-        ("08_Cover_Lifter_Column.stl",                   reorigin_flat(raw("Cover_Lifter_Column"), V(0, 1, 0), 90.0)),
-        ("09_Cover_Lift_Pinion_16T.stl",                 reorigin_flat(raw("Cover_Lift_Pinion"), V(0, 1, 0), 90.0)),
-        ("10_Cover_VHB_Carriage.stl",                    reorigin_flat(raw("Cover_VHB_Carriage"), V(0, 1, 0), 90.0)),
+        # 3. True Rack-and-Pinion + Captive Dovetail Cover Lifter (all 3 laid flat on -X -> 100% support-free!)
+        ("08_Cover_Lifter_Column.stl",                   reorigin_flat(raw("Cover_Lifter_Column"), V(0, 1, 0), -90.0)),
+        ("09_Cover_Lift_Pinion_14T.stl",                 reorigin_flat(raw_local("Cover_Lift_Pinion"), V(0, 1, 0), -90.0)),
+        ("10_Cover_VHB_Carriage.stl",                    reorigin_flat(raw("Cover_VHB_Carriage"), V(0, 1, 0), -90.0)),
         # 4. Y-Reach & Moving Dump Carriage (MG995 Short-Lift + Direct-Drive NEMA 14 + Captive Pan Cradle!)
         ("11_Y_NEMA17_Bracket.stl",                      reorigin_flat(raw("Y_NEMA17_Bracket"))),
         ("12_Y_Carriage.stl",                            reorigin_flat(raw("Y_Carriage"), V(1, 0, 0), 90.0)),
