@@ -94,10 +94,10 @@ def export_all_v6_stls(doc=None, out_dir=None):
         # 4. Y-Reach & Moving Dump Carriage (MG995 Short-Lift + Direct-Drive NEMA 14 + Captive Pan Cradle!)
         ("11_Y_NEMA17_Bracket.stl",                      reorigin_flat(raw("Y_NEMA17_Bracket"))),
         ("12_Y_Carriage.stl",                            reorigin_flat(raw("Y_Carriage"), V(1, 0, 0), 90.0)),
-        ("13_Short_Lift_Block.stl",                      reorigin_flat(raw("Short_Lift_Block"))),
+        ("13_Short_Lift_Block.stl",                      reorigin_flat(raw("Short_Lift_Block"), V(1, 0, 0), 180.0)),
         ("14_Pan_Fork_Top_Retainer.stl",                 reorigin_flat(raw("Pan_Fork_Top_Retainer"))),
         ("15_Pan_Fork_DirectDrive.stl",                  reorigin_flat(raw("Pan_Fork"))),
-        ("16_Lift_Cam_425_MG995.stl",                    reorigin_flat(raw_local("Short_Lift_Cam"), V(1, 0, 0), -90.0)),
+        ("16_Lift_Cam_70_MG995.stl",                     reorigin_flat(raw_local("Short_Lift_Cam"), V(1, 0, 0), -90.0)),
         # 5. Quick-Lift Cradle Arm for Real Lyman Machined Aluminum Funnel!
         ("17_Lyman_Funnel_Cradle_Arm.stl",               reorigin_flat(raw("Funnel_Cradle_Arm"))),
         # 6. Desk-Level Direct-Drive Dual-Caliber Carousel (ZERO GEARS! Real Bolt Holes!)
