@@ -1502,14 +1502,16 @@ def build_v6_assembly(save_path=None):
     grp_btn.Label = "07 Snap-Together Enable/Disable Switch Pod (STARELO B09BKW2QDR 12 mm)"
     root.addObject(grp_btn)
 
-    pod_outer = Part.makeBox(28.0, 32.0, 32.0, V(-34.0, -192.0, 0.0))
-    pod_cav   = Part.makeBox(20.0, 24.0, 28.0, V(-30.0, -188.0, -1.0))
+    pod_h = 42.0   # +10 mm taller (Z = 0..42 mm; 37 mm interior cavity height for M12 switch + wires!)
+    pod_outer = Part.makeBox(28.0, 32.0, pod_h, V(-34.0, -192.0, 0.0))
+    pod_cav   = Part.makeBox(20.0, 24.0, pod_h - 4.0, V(-30.0, -188.0, -1.0))  # Z = -1..37 mm (5.0 mm solid top roof!)
     pod = pod_outer.cut(pod_cav)
-    # Rear wire exit arch raised to Z = 7..17 mm (clears 6 mm Desk_Skeleton_Front + rear snap-dovetail cleanly!)
-    pod = pod.cut(Part.makeBox(10.0, 10.0, 10.0, V(-25.0, -166.0, 7.0)))
+    # Wide open rear (+Y) nut-tightening & wire-exit window: full 20.0 mm interior width (X=-30..-10)
+    # x 29.5 mm tall (Z=7.5..37.0, flush with roof underside for direct M12 nut wrench access; keeps Z=0..7.5 solid for dovetail/clip!)
+    pod = pod.cut(Part.makeBox(20.0, 10.0, 29.5, V(-30.0, -166.0, 7.5)))
     # Exact Ø12.2 mm (M12x0.75) mounting hole for STARELO B09BKW2QDR Enable/Disable switch!
     btn_x, btn_y = P["Start_Btn_X"], P["Start_Btn_Y"]
-    pod = pod.cut(Part.makeCylinder(P["Start_Btn_Hole_D"] / 2.0, 12.0, V(btn_x, btn_y, 24.0)))
+    pod = pod.cut(Part.makeCylinder(P["Start_Btn_Hole_D"] / 2.0, 12.0, V(btn_x, btn_y, pod_h - 8.0)))
 
     # 2x Perpendicular Vertical Dovetails (+Y rear face @ X=-24 & +X right face @ Y=-183 -> lock X, Y & rotation!)
     pod = pod.fuse(make_dovetail_prism(V(-24.0, -160.0, 0.0), V(0, 1, 0), 0.0, SKEL_H, 6.0, 9.0, 5.5, clear=0.0))
@@ -1529,14 +1531,14 @@ def build_v6_assembly(save_path=None):
 
     # Register finalized Desk_Skeleton_Front (now complete with ALL dovetails & snap-clips!)
     add_part(grp_base, "Desk_Skeleton_Front", "Snap-Together Desk Skeleton Front (6 mm, Dovetails + Clips)", skel_f.removeSplitter(), COL_SKELETON)
-    add_part(grp_btn, "Control_Pod_Body", "Snap-In Enable/Disable Pod (Dovetails + Clips, Ø12.2 B09BKW2QDR)", pod.removeSplitter(), COL_DECK_DARK)
+    add_part(grp_btn, "Control_Pod_Body", "Snap-In Enable/Disable Pod (42 mm Tall, Open Rear Nut Access, Ø12.2)", pod.removeSplitter(), COL_DECK_DARK)
 
     # STARELO B09BKW2QDR 12 mm Stainless Push Button (Ø13.8 bezel, Ø9.1 Blue LED ring, 25 mm body)
-    b_bezel = Part.makeCylinder(P["Start_Btn_Bezel_D"] / 2.0, 1.6, V(btn_x, btn_y, 32.0))
-    b_body  = Part.makeCylinder(5.9, 23.4, V(btn_x, btn_y, 32.0 - 23.4))
+    b_bezel = Part.makeCylinder(P["Start_Btn_Bezel_D"] / 2.0, 1.6, V(btn_x, btn_y, pod_h))
+    b_body  = Part.makeCylinder(5.9, 23.4, V(btn_x, btn_y, pod_h - 23.4))
     add_part(grp_btn, "Start_Button_Shell", "STARELO B09BKW2QDR 12mm Stainless Shell (M12x0.75)",
              b_bezel.fuse(b_body).removeSplitter(), COL_ALU_SILVER)
-    b_led = Part.makeCylinder(4.6, 2.2, V(btn_x, btn_y, 32.2))
+    b_led = Part.makeCylinder(4.6, 2.2, V(btn_x, btn_y, pod_h + 0.2))
     add_part(grp_btn, "Start_Push_Button", "STARELO B09BKW2QDR Enable/Disable Blue-LED Actuator", b_led, COL_BTN_BLUE)
 
     # -------------------------------------------------------------------------
