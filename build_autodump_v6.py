@@ -1555,13 +1555,18 @@ def build_v6_assembly(save_path=None):
     tray_r = Part.makeBox(3.5, TRAY_L, 12.0, V(TRAY_X0 + TRAY_W - 3.5, TRAY_Y0, TRAY_Z0))
     tray_pull = Part.makeBox(44.0, 8.0, 12.0, V(CX - 22.0, TRAY_Y0 + TRAY_L, TRAY_Z0))
     tray = tray_base.fuse(tray_l).fuse(tray_r).fuse(tray_pull)
-    # Skeletonize Electronics_Tray floor w/ large ventilation slots (strictly clear of all 9x SKR & RPi standoffs!)
+    # Skeletonize Electronics_Tray floor w/ large ventilation slots (strictly clear of all 5x official SKR & 4x RPi standoffs!)
+    # Official BTT SKR Mini E3 V3.0 (BTT E3 SKR MINI V3.0_SIZE_20220301.pdf, +90° CCW so USB/SD face +Y toward RPi):
+    #   World standoff XY: (31.22, 43.39), (31.02, 105.55), (66.20, 25.53), (68.84, 57.34), (95.69, 121.22)
     tray_slots = [
-        # Under SKR Mini E3 V3.0 (standoffs at Y=24, 68, 119.75 -> open slots at Y=34..58 & Y=78..110!)
-        Part.makeBox(76.0, 24.0, 8.0, V(TRAY_X0 + 16.0,  34.0, -2.0)),
-        Part.makeBox(76.0, 32.0, 8.0, V(TRAY_X0 + 16.0,  78.0, -2.0)),
-        # Mid-tray open cable bay (Y=128..150)
-        Part.makeBox(80.0, 22.0, 8.0, V(TRAY_X0 + 14.0, 128.0, -2.0)),
+        # Front-right vent under SKR (X=42..98, Y=33.5..49.0 -> >=8 mm clear of H1/H3/H4!)
+        Part.makeBox(56.0, 15.5, 8.0, V(42.0,  33.5, -2.0)),
+        # Big center vent under SKR (X=26..98, Y=66.0..97.0 -> >=8.5 mm clear of H4/H2!)
+        Part.makeBox(72.0, 31.0, 8.0, V(26.0,  66.0, -2.0)),
+        # Rear-right vent under SKR (X=42..87, Y=103.0..122.0 -> >=8.5 mm clear of H2/H5!)
+        Part.makeBox(45.0, 19.0, 8.0, V(42.0, 103.0, -2.0)),
+        # Mid-tray open cable bay (Y=130..149 -> >=8.5 mm clear of H5 @ 121.2 & Pi @ 158.5!)
+        Part.makeBox(80.0, 19.0, 8.0, V(TRAY_X0 + 14.0, 130.0, -2.0)),
         # Under Raspberry Pi (standoffs at Y=158.5 & 216.5 -> big open vent Y=168..207!)
         Part.makeBox(76.0, 39.0, 8.0, V(TRAY_X0 + 16.0, 168.0, -2.0)),
         # Rear tray lightening slot (Y=225..244)
@@ -1569,31 +1574,45 @@ def build_v6_assembly(save_path=None):
     ]
     tray = tray.cut(Part.makeCompound(tray_slots))
 
+    # Official BTT SKR Mini E3 V3.0 mounting holes from BTT E3 SKR MINI V3.0_SIZE_20220301.pdf
+    # Native drawing (u in 0..103.75, v in 0..70.25): (23.39,67.03), (85.55,67.23), (5.53,32.05), (37.34,29.41), (101.22,2.56)
+    # Rigid +90° CCW top-side-up rotation (dx = 70.25 - v, dy = u) -> Micro-USB & MicroSD face +Y (Raspberry Pi)!
     SKR_X0, SKR_Y0, SKR_Z0 = 28.0, 20.0, TRAY_Z0 + 9.0
-    for hx, hy in [(2.75, 4.0), (2.75, 99.75), (49.75, 4.0), (54.75, 99.75), (66.75, 48.0)]:
-        boss = Part.makeCylinder(3.2, 6.0, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 3.0))
-        hole = Part.makeCylinder(1.3, 8.0, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 2.0))
+    SKR_HOLES = [
+        (3.22,  23.39),   # Hole 1: between XM & YM stepper headers
+        (3.02,  85.55),   # Hole 2: right of EM stepper header (near MicroSD)
+        (38.20,  5.53),   # Hole 3: near Status/Power LEDs & DCIN
+        (40.84, 37.34),   # Hole 4: center-mid near SWD header
+        (67.69, 101.22),  # Hole 5: rear-right corner near TH0/EXP1
+    ]
+    for hx, hy in SKR_HOLES:
+        boss = Part.makeCylinder(3.0, 6.0, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 3.0))
+        hole = Part.makeCylinder(1.375, 7.5, V(SKR_X0 + hx, SKR_Y0 + hy, TRAY_Z0 + 2.0))  # Ø2.75 mm PLA M3 self-tap
         tray = tray.fuse(boss).cut(hole)
 
     PI_X0, PI_Y0, PI_Z0 = 35.5, 155.0, TRAY_Z0 + 9.0
     for px, py in [(3.5, 3.5), (52.5, 3.5), (3.5, 61.5), (52.5, 61.5)]:
         boss = Part.makeCylinder(3.0, 6.0, V(PI_X0 + px, PI_Y0 + py, TRAY_Z0 + 3.0))
-        hole = Part.makeCylinder(1.05, 8.0, V(PI_X0 + px, PI_Y0 + py, TRAY_Z0 + 2.0))
+        hole = Part.makeCylinder(1.15, 7.5, V(PI_X0 + px, PI_Y0 + py, TRAY_Z0 + 2.0))    # Ø2.30 mm PLA M2.5 self-tap
         tray = tray.fuse(boss).cut(hole)
 
-    add_part(grp_elec, "Electronics_Tray", "Skeletonized Slide-Out Electronics Tray (108x242, SKR+RPi)", tray.removeSplitter(), COL_PRINT_SLATE)
+    add_part(grp_elec, "Electronics_Tray", "Skeletonized Slide-Out Electronics Tray (108x242, Exact BTT SKR+RPi)", tray.removeSplitter(), COL_PRINT_SLATE)
 
+    # BTT SKR Mini E3 V3.0 PCB (exact 70.25 x 103.75 mm w/ real Ø3.2 mm mounting holes + true +90° CCW connector layout!)
     skr_pcb = Part.makeBox(70.25, 103.75, 1.6, V(SKR_X0, SKR_Y0, SKR_Z0))
-    add_part(grp_elec, "SKR_Mini_E3_PCB", "BTT SKR Mini E3 V3.0 (103.75x70.25)", skr_pcb, COL_PCB_BLACK)
-    skr_hs = Part.makeBox(14.0, 74.0, 12.0, V(SKR_X0 + 36.0, SKR_Y0 + 14.0, SKR_Z0 + 1.6))
+    for hx, hy in SKR_HOLES:
+        skr_pcb = skr_pcb.cut(Part.makeCylinder(1.6, 3.0, V(SKR_X0 + hx, SKR_Y0 + hy, SKR_Z0 - 0.5)))
+    add_part(grp_elec, "SKR_Mini_E3_PCB", "BTT SKR Mini E3 V3.0 (103.75x70.25, Exact 5x M3 Holes)", skr_pcb.removeSplitter(), COL_PCB_BLACK)
+    skr_hs = Part.makeBox(12.0, 60.0, 12.0, V(SKR_X0 + 10.25, SKR_Y0 + 16.0, SKR_Z0 + 1.6))
     add_part(grp_elec, "SKR_TMC2209_Heatsink", "4x TMC2209 UART Heatsink", skr_hs, COL_ALU_SILVER)
     skr_hdr = Part.makeCompound([
-        Part.makeBox(7.5, 52.0, 7.5, V(SKR_X0 + 59.0, SKR_Y0 + 20.0, SKR_Z0 + 1.6)),
-        Part.makeBox(7.5, 36.0, 7.5, V(SKR_X0 + 6.0, SKR_Y0 + 54.0, SKR_Z0 + 1.6)),
-        Part.makeBox(14.0, 8.0, 5.0, V(SKR_X0 + 24.0, SKR_Y0 + 95.5, SKR_Z0 + 1.6)),
+        Part.makeBox(8.0, 12.0, 7.5, V(SKR_X0 + 0.25,  SKR_Y0 +  6.0, SKR_Z0 + 1.6)),   # XM stepper header (-X edge)
+        Part.makeBox(8.0, 49.0, 7.5, V(SKR_X0 + 0.25,  SKR_Y0 + 29.0, SKR_Z0 + 1.6)),   # YM/ZM/EM stepper headers (clears Hole 1 @ 23.39!)
+        Part.makeBox(10.0, 56.0, 7.5, V(SKR_X0 + 60.0, SKR_Y0 + 40.0, SKR_Z0 + 1.6)),   # FAN/STOP/TH headers (+X edge)
+        Part.makeBox(8.4,  7.5, 4.5, V(SKR_X0 + 21.85, SKR_Y0 + 96.5, SKR_Z0 + 1.6)),   # Micro-USB port (+Y edge @ X=54.05)
     ])
-    add_part(grp_elec, "SKR_Headers", "SKR Stepper & Endstop Headers", skr_hdr, (0.90, 0.90, 0.88))
-    skr_pwr = Part.makeBox(12.0, 34.0, 10.5, V(SKR_X0 + 4.0, SKR_Y0 + 12.0, SKR_Z0 + 1.6))
+    add_part(grp_elec, "SKR_Headers", "SKR Stepper, Endstop & Micro-USB Headers", skr_hdr, (0.90, 0.90, 0.88))
+    skr_pwr = Part.makeBox(13.5, 34.0, 10.5, V(SKR_X0 + 56.5, SKR_Y0 + 4.0, SKR_Z0 + 1.6))  # POWER/HB/E0 terminals (+X front)
     add_part(grp_elec, "SKR_Power_Terms", "SKR DCIN 12V Terminals", skr_pwr, (0.12, 0.56, 0.28))
 
     pi_pcb = Part.makeBox(56.0, 85.0, 1.6, V(PI_X0, PI_Y0, PI_Z0))
@@ -1627,10 +1646,10 @@ def build_v6_assembly(save_path=None):
     ], radius=2.0)
     add_part(grp_wire, "Harness_M1_Y_NEMA17", "Route 1: Motor 1 NEMA 17 -> SKR YM", w_m1, COL_WIRE_STEP)
 
-    # Route 2: Motor 2 Cover Lifter NEMA 17 -> drops cleanly left of Left Wing -> enters open Left Wing window (Z=36) -> SKR ZAM!
+    # Route 2: Motor 2 Cover Lifter NEMA 17 -> drops cleanly left of Left Wing -> enters open Left Wing window (Z=36) -> SKR ZAM (-X edge)!
     w_m2 = make_wire_pipe([
         V(-52.0, 125.0, COV_MOT_Z - 24.0), V(-42.0, 125.0, 36.0), V(-20.0, 125.0, 36.0),
-        V(18.0, 125.0, 36.0), V(98.5, 100.0, 34.0), V(98.5, 58.0, 28.0),
+        V(18.0, 125.0, 36.0), V(32.0, 74.0, 26.0),
     ], radius=2.0)
     add_part(grp_wire, "Harness_M2_Cover_NEMA17", "Route 2: Motor 2 NEMA 17 -> SKR ZAM", w_m2, COL_WIRE_STEP)
 
@@ -1638,7 +1657,7 @@ def build_v6_assembly(save_path=None):
     # Exits rear of MG995 (Y=-18) -> slack loop outside rail frame (X=228) -> enters below 45° brace & through tie_web window (Y=56, Z=32)!
     w_car_loom = make_wire_pipe([
         V(208.0, -18.0, 161.0), V(228.0, -8.0, 148.0), V(228.0, 56.0, 92.0),
-        V(228.0, 56.0, 32.0), V(114.0, 56.0, 32.0), V(105.0, 48.0, 22.0), V(98.5, 48.0, 22.0),
+        V(228.0, 56.0, 32.0), V(114.0, 56.0, 32.0), V(105.0, 56.0, 25.0), V(99.5, 56.0, 25.0),
     ], radius=2.4)
     add_part(grp_wire, "Harness_M3M4_Carriage_Loom", "Route 3: Moving Carriage Braided Loom (M4->EM, M3->CH0)", w_car_loom, COL_WIRE_SERVO)
 
@@ -1646,7 +1665,7 @@ def build_v6_assembly(save_path=None):
     # Exits via Carousel rear-right cable port (X=104, Y=-90, Z=11.5) -> enters Riser front airflow window (X=96..101, Z=16..20)!
     w_m5 = make_wire_pipe([
         V(m5_x + 21.0, m5_y, 11.5), V(104.0, -98.0, 11.5), V(104.0, -68.0, 11.5),
-        V(99.0, -14.0, 16.0), V(99.0, 30.0, 22.0), V(97.5, 36.0, 22.0),
+        V(99.0, -14.0, 16.0), V(99.0, 30.0, 24.5), V(99.0, 36.0, 24.5),
     ], radius=1.8)
     w_m6 = make_wire_pipe([
         V(MG995_X, MG995_Y_BASE + 3.5, MG995_Z), V(MG995_X, -14.0, 16.0), V(92.0, -14.0, 16.0),
@@ -1662,9 +1681,9 @@ def build_v6_assembly(save_path=None):
     ], radius=1.8)
     add_part(grp_wire, "Harness_Pod_Bus", "Route 5: Enable/Disable Switch (12mm B09BKW2QDR) -> Pi GPIO & 12V LED", w_pod, COL_WIRE_SENS)
 
-    # Route 6: Short 150 mm Pi USB-A -> SKR Micro-USB jumper inside Electronics Bay
+    # Route 6: Short 150 mm Pi USB-A -> SKR Micro-USB jumper inside Electronics Bay (Micro-USB @ X=54.05, Y=123.75!)
     w_usb = make_wire_pipe([
-        V(74.0, 162.0, 22.0), V(74.0, 142.0, 22.0), V(68.0, 126.0, 18.0),
+        V(74.0, 162.0, 22.0), V(54.05, 142.0, 22.0), V(54.05, 126.5, 16.0),
     ], radius=1.9)
     add_part(grp_wire, "Harness_Pi_SKR_USB", "Route 6: 150 mm Pi USB-A -> SKR Micro-USB", w_usb, COL_WIRE_SENS)
 
