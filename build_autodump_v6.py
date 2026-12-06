@@ -643,26 +643,27 @@ def build_v6_assembly(save_path=None):
         riser = riser.fuse(ring)
         riser = riser.cut(Part.makeCylinder(11.0, 5.0, V(fx, fy, Z_CM + 0.05)))
 
-    # Compact Left VHB Wing (Z = 0..78 mm, hollow lightweight core below Z=56 -> preserves 22 mm solid deck for 4x M4 inserts!)
+    # Compact Left VHB Wing (Z = 0..78 mm, hollow lightweight core up to Z=66 -> 12 mm solid deck w/ open window for M4 through-bolts + nuts!)
     left_wing = Part.makeBox(30.0, 52.0, riser_h, V(-34.0, 99.0, 0.0)).cut(
-        Part.makeBox(40.0, 34.0, 46.0, V(-38.0, 108.0, 9.0))
+        Part.makeBox(40.0, 37.0, 57.0, V(-38.0, 106.5, 9.0))
     ).cut(
-        Part.makeBox(18.0, 34.0, 58.0, V(-28.0, 108.0, -1.0))
+        Part.makeBox(18.0, 37.0, 67.0, V(-28.0, 106.5, -1.0))
     )
 
     # Raised & Skeletonized Right Rail Desk Frame (Z = 0..112 mm -> hollow truss piers + aligned deck windows + 45° arch braces!)
-    # Strictly M4 Heat-Set Inserts ONLY (ZERO M5!): 12x M4 inserts for SK8/KP08 (w/ M4 washers) + 4x M4 inserts for NEMA 17 bracket!
+    # Motor 1 (Y-Axis NEMA 17 + Bracket) moved to FRONT (Y=-170..-142) to 100% clear ChargeMaster right-side powder drain spout!
+    # ALL 16x M4 mounting holes are FULL Ø4.4 mm THROUGH-HOLES with wide-open underside nut/wrench access!
     ROD_XL, ROD_XR, SCREW_X = 155.0, 199.0, 177.0
-    right_top = Part.makeBox(88.0, 342.0, 12.0, V(134.0, -138.0, RAIL_Z - 12.0))   # X=134..222, Y=-138..204, Z=100..112
+    right_top = Part.makeBox(88.0, 354.0, 12.0, V(134.0, -170.0, RAIL_Z - 12.0))   # X=134..222, Y=-170..184, Z=100..112
     # Trim unused right cantilever overhang (X=198..222) in the two empty mid-spans (keeps full 88 mm at front/rear hardware & Joint 3!)
-    for ty0, tlen in [(-98.0, 102.0), (32.0, 102.0)]:
+    for ty0, tlen in [(-96.0, 100.0), (32.0, 100.0)]:
         right_top = right_top.cut(Part.makeBox(26.0, tlen, 16.0, V(198.0, ty0, RAIL_Z - 14.0)))
     # Skeletonize right_top deck strictly inside X=147..186 so BOTH X=134..147 & X=186..198 solid rails sit DIRECTLY over the piers & 45° braces!
     # Solid 12 mm cross-ribs centered at Y=-53 (Y=-59..-47) and Y=+95 (Y=+89..+101) directly receive the 45° arch brace apexes!
-    for wy0, wlen in [(-96.0, 37.0), (-47.0, 49.0), (34.0, 55.0), (101.0, 33.0)]:
+    for wy0, wlen in [(-94.0, 35.0), (-47.0, 49.0), (34.0, 55.0), (101.0, 31.0)]:
         right_top = right_top.cut(Part.makeBox(39.0, wlen, 16.0, V(147.0, wy0, RAIL_Z - 14.0)))
-    kp_pad_f  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0, -133.5, RAIL_Z))   # Y=-133.5..-117.5 (KP08 @ -125.5)
-    kp_pad_r  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0,  154.5, RAIL_Z))   # Y=+154.5..+170.5 (KP08 @ +162.5)
+    kp_pad_f  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0, -131.5, RAIL_Z))   # Y=-131.5..-115.5 (KP08 @ -123.5)
+    kp_pad_r  = Part.makeBox(58.0, 16.0, 5.0, V(SCREW_X - 29.0,  153.5, RAIL_Z))   # Y=+153.5..+169.5 (KP08 @ +161.5)
 
     def _pointed_win_y(x0, x1, y0, ylen, z0, z_peak):
         """Support-free 45°-peaked window extruded along +Y (zero flat ceiling overhang!)."""
@@ -671,11 +672,14 @@ def build_v6_assembly(save_path=None):
         pts = [V(x0, y0, z0), V(x1, y0, z0), V(x1, y0, shoulder), V(xm, y0, z_peak), V(x0, y0, shoulder), V(x0, y0, z0)]
         return Part.Face(Part.makePolygon(pts)).extrude(V(0, ylen, 0))
 
-    # Skeletonized Front & Rear Piers (hollow core + 45°-peaked truss windows; solid Z=0..12 base for Desk Skeleton clips!)
+    # Skeletonized Front & Rear Piers (hollow core + 45°-peaked truss windows + open Z=78..100 nut bay under KP08 @ X=156!)
     pier_f = Part.makeBox(56.0, 22.0, RAIL_Z - 12.0, V(138.0, -134.0, 0.0))
     pier_f = pier_f.cut(Part.makeBox(38.0, 10.0, 94.0, V(147.0, -128.0, -1.0)))
     pier_f = pier_f.cut(_pointed_win_y(148.0, 184.0, -138.0, 30.0, 14.0, 52.0))
     pier_f = pier_f.cut(_pointed_win_y(148.0, 184.0, -138.0, 30.0, 56.0, 94.0))
+    # Open underside M4 nut/wrench pocket right below front KP08 left (156) & right (198) bolts:
+    pier_f = pier_f.cut(Part.makeBox(16.0, 30.0, 22.5, V(148.0, -138.0, 78.0)))
+    pier_f = pier_f.cut(Part.makeBox(3.0,  16.0, 19.0, V(192.5, -131.5, 81.5)))
 
     # Skeletonized Middle Pier (preserves solid X=144..160 & 174..190 around Joint-3 dovetails @ X=152,182; center truss slot!)
     pier_m = Part.makeBox(56.0, 24.0, RAIL_Z - 12.0, V(138.0, 6.0, 0.0))
@@ -685,9 +689,12 @@ def build_v6_assembly(save_path=None):
     pier_r = pier_r.cut(Part.makeBox(38.0, 12.0, 94.0, V(147.0, 166.0, -1.0)))
     pier_r = pier_r.cut(_pointed_win_y(148.0, 184.0, 156.0, 32.0, 14.0, 52.0))
     pier_r = pier_r.cut(_pointed_win_y(148.0, 184.0, 156.0, 32.0, 56.0, 94.0))
+    # Open underside M4 nut/wrench pocket right below rear KP08 left (156) & right (198) bolts:
+    pier_r = pier_r.cut(Part.makeBox(16.0, 32.0, 22.5, V(148.0, 156.0, 78.0)))
+    pier_r = pier_r.cut(Part.makeBox(3.0,  16.0, 19.0, V(192.5, 153.5, 81.5)))
 
     # Support-free 45° diagonal arch braces landing 100% SOLIDLY into BOTH longitudinal rails (X=139..145 & 187..193)
-    # AND the center cross-ribs (Y=-59..-47 & Y=+89..+101) — ZERO floating ends!
+    # AND the center cross-ribs (Y=-59..-47 & Y=+89..+101), plus 2x 45° front motor-deck gussets (clear of X=146 & 208 bolts!)
     def _diag_strut_x(x0, w, y_lo, z_lo, y_hi, z_hi, t=9.0):
         s_dir = 1.0 if y_hi > y_lo else -1.0
         pts = [
@@ -708,6 +715,10 @@ def build_v6_assembly(save_path=None):
         # Rear span (pier_m Y=+30 -> cross-rib Y=+95 -> pier_r Y=+160)
         braces.append(_diag_strut_x(bx_s, 6.0,   30.0, 35.0,  95.0, 100.0))
         braces.append(_diag_strut_x(bx_s, 6.0,  160.0, 35.0,  95.0, 100.0))
+    # 2x 45° support-free front motor-deck cantilever gussets (X=164..170 & 184..190 -> 100% clear of X=146 & 208 M4 ear nuts!)
+    for bx_fg in (164.0, 184.0):
+        fg_pts = [V(bx_fg, -134.0, 66.0), V(bx_fg, -134.0, 101.0), V(bx_fg, -168.0, 101.0), V(bx_fg, -168.0, 99.0), V(bx_fg, -134.0, 66.0)]
+        braces.append(Part.Face(Part.makePolygon(fg_pts)).extrude(V(6.0, 0, 0)))
 
     tie_web   = Part.makeBox(8.0, 184.0, 66.0, V(130.5, 0.0, 0.0)).cut(
         Part.makeBox(14.0, 120.0, 42.0, V(128.0, 32.0, 14.0))
@@ -723,36 +734,36 @@ def build_v6_assembly(save_path=None):
         cradle_full = cradle_full.fuse(br)
     cradle_full = cradle_full.fuse(mid_tie_boss_bot).fuse(mid_tie_boss_top).fuse(mid_tie_post_f).fuse(mid_tie_post_r)
 
-    # Cut 16x REAL M4 Heat-Set Insert Bores (Ø5.6 x 8.5 mm — M3 & M4 hardware ONLY across entire machine!):
-    # - 8x M4 inserts for 4x SK8 shaft supports (rx ± 16 mm @ Y=-108.5 & +145.5; use M4x14 bolts + M4 flat washers)
+    # Cut 24x REAL Ø4.4 mm M4 THROUGH-HOLES (M4 bolts + hex nuts with open underside/rear wrench access — ZERO blocked blind holes!):
+    # - 8x M4 through-holes for 4x SK8 shaft supports (rx ± 16 mm @ Y=-106.5 & +143.5)
     rail_holes = []
-    for sk_y in (-108.5, 145.5):
+    for sk_y in (-106.5, 143.5):
         for rx in (ROD_XL, ROD_XR):
             for dx_sk in (-16.0, +16.0):
-                rail_holes.append(Part.makeCylinder(2.8, 9.0, V(rx + dx_sk, sk_y, RAIL_Z - 8.5)))
-    # - 4x M4 inserts for 2x KP08 pillow blocks (SCREW_X ± 21 mm @ Y=-125.5 & +162.5; use M4x14 bolts + M4 flat washers)
-    for kp_y in (-125.5, 162.5):
+                rail_holes.append(Part.makeCylinder(2.2, 18.0, V(rx + dx_sk, sk_y, RAIL_Z - 14.0)))
+    # - 4x M4 through-holes for 2x KP08 pillow blocks (SCREW_X ± 21 mm @ Y=-123.5 & +161.5; exits into open pier nut bay!)
+    for kp_y in (-123.5, 161.5):
         for dx_kp in (-21.0, +21.0):
-            rail_holes.append(Part.makeCylinder(2.8, 9.0, V(SCREW_X + dx_kp, kp_y, RAIL_Z + 5.0 - 8.5)))
-    # - 4x M4 inserts for Y_NEMA17_Bracket bolted base flange (X=154,200 @ Y=184,198)
-    for bx_n in (SCREW_X - 23.0, SCREW_X + 23.0):
-        for by_n in (184.0, 198.0):
-            rail_holes.append(Part.makeCylinder(2.8, 9.0, V(bx_n, by_n, RAIL_Z - 8.5)))
-    # - 4x M4 inserts on front face of Riser_Cradle_Front (Y = -4.0..+4.5) to bolt Funnel_Cradle_Arm (X = CX ± 25, Z = 61.5 / 72.0)!
+            rail_holes.append(Part.makeCylinder(2.2, 22.0, V(SCREW_X + dx_kp, kp_y, RAIL_Z - 14.0)))
+    # - 4x M4 through-holes for FRONT Y_NEMA17_Bracket wide side ears (X=146,208 @ Y=-161,-149; 100% open air underneath!)
+    for bx_n in (146.0, 208.0):
+        for by_n in (-161.0, -149.0):
+            rail_holes.append(Part.makeCylinder(2.2, 18.0, V(bx_n, by_n, RAIL_Z - 14.0)))
+    # - 4x M4 FULL THROUGH-HOLES straight through Riser_Cradle_Front front header (Y = -5..+13) for Funnel_Cradle_Arm!
     for fx_m4 in (CX - 25.0, CX + 25.0):
         for fz_m4 in (61.5, 72.0):
-            rail_holes.append(Part.makeCylinder(2.8, 9.0, V(fx_m4, -4.5, fz_m4), V(0, 1, 0)))
-    # - 4x M4 inserts in Riser_Cradle_Front Left Wing top deck (Z = 69.5..78.0) to bolt Cover_Lifter_Column!
-    for lx_m4 in (-27.5, -10.5):
-        for ly_m4 in (104.0, 146.0):
-            rail_holes.append(Part.makeCylinder(2.8, 9.0, V(lx_m4, ly_m4, Z_CM - 8.5)))
+            rail_holes.append(Part.makeCylinder(2.2, 18.0, V(fx_m4, -5.0, fz_m4), V(0, 1, 0)))
+    # - 4x M4 FULL THROUGH-HOLES through Riser_Cradle_Front Left Wing top deck (Z = 64..80) for Cover_Lifter_Column!
+    for lx_m4 in (-19.5, -9.5):
+        for ly_m4 in (112.0, 138.0):
+            rail_holes.append(Part.makeCylinder(2.2, 16.0, V(lx_m4, ly_m4, Z_CM - 14.0)))
     cradle_full = cradle_full.cut(Part.makeCompound(rail_holes)).removeSplitter()
 
     # Keep the 4 Bambu P1S printable cradle modules cleanly separated right inside the CAD!
     c_main_f = cradle_full.common(Part.makeBox(174.0, 165.0, 140.0, V(-40.0, -13.0, -1.0)))
     c_main_r = cradle_full.common(Part.makeBox(174.0, 130.0, 140.0, V(-40.0, 152.0, -1.0)))
-    c_rail_f = cradle_full.common(Part.makeBox(95.0, 168.0, 140.0, V(134.0, -150.0, -1.0)))
-    c_rail_r = cradle_full.common(Part.makeBox(95.0, 200.0, 140.0, V(134.0, 18.0, -1.0)))
+    c_rail_f = cradle_full.common(Part.makeBox(95.0, 198.0, 140.0, V(134.0, -180.0, -1.0)))
+    c_rail_r = cradle_full.common(Part.makeBox(95.0, 180.0, 140.0, V(134.0, 18.0, -1.0)))
 
     # Joint 2: Riser_Cradle_Front <-> Riser_Cradle_Rear (at Y = 152.0 mm -> 4x wall dovetails + 1x center top-deck dovetail + snap-clip!)
     for dx_w, z0_w, h_w in [(2.0, 0.0, 10.0), (125.0, 0.0, 10.0), (2.0, 55.0, 23.0), (125.0, 55.0, 23.0)]:
@@ -815,14 +826,23 @@ def build_v6_assembly(save_path=None):
     skel_rr = skel_rr.fuse(ha).cut(hc)
     c_rail_r = c_rail_r.cut(mc)
 
+    # Joint 6: Electronics_Tray <-> Riser_Cradle_Front & Riser_Cradle_Rear (4x vertical sliding dovetail wedges @ Y=60 & Y=205, Z=0..10!)
+    #   Sockets open directly into the Z=10..55 side airflow windows -> 100% support-free, drop-in vertical lock!
+    for y_tr in (60.0,):
+        c_main_f = c_main_f.cut(make_dovetail_prism(V(8.0,   y_tr, 0.0), V(-1, 0, 0), 0.0, 10.0, 5.4, 8.2, 5.5, clear=0.20, z_pad=0.5))
+        c_main_f = c_main_f.cut(make_dovetail_prism(V(119.0, y_tr, 0.0), V( 1, 0, 0), 0.0, 10.0, 5.4, 8.2, 5.5, clear=0.20, z_pad=0.5))
+    for y_tr in (205.0,):
+        c_main_r = c_main_r.cut(make_dovetail_prism(V(8.0,   y_tr, 0.0), V(-1, 0, 0), 0.0, 10.0, 5.4, 8.2, 5.5, clear=0.20, z_pad=0.5))
+        c_main_r = c_main_r.cut(make_dovetail_prism(V(119.0, y_tr, 0.0), V( 1, 0, 0), 0.0, 10.0, 5.4, 8.2, 5.5, clear=0.20, z_pad=0.5))
+
     # Note: Desk_Skeleton_Front also receives snap-clips for Carousel_Slide_Housing & Control_Pod_Body below,
     # so we register Desk_Skeleton_Front AFTER those clips are fused/cut!
     add_part(grp_base, "Desk_Skeleton_Rear_Left",  "Snap-Together Desk Skeleton Rear Left (6 mm, Dovetail + Clips)", skel_rl.removeSplitter(), (0.69, 0.72, 0.75))
     add_part(grp_base, "Desk_Skeleton_Rear_Right", "Snap-Together Desk Skeleton Rear Right (6 mm, Dovetails + Clips)", skel_rr.removeSplitter(), (0.69, 0.72, 0.75))
-    add_part(grp_base, "Riser_Cradle_Front",   "Interlocking Cradle Front + Left Wing (78 mm, Dovetails + Clips)", c_main_f.removeSplitter(), COL_PRINT_SLATE)
+    add_part(grp_base, "Riser_Cradle_Front",   "Interlocking Cradle Front + Left Wing (78 mm, M4 Thru-Bolts + Dovetails)", c_main_f.removeSplitter(), COL_PRINT_SLATE)
     add_part(grp_base, "Riser_Cradle_Rear",    "Interlocking Cradle Rear + Drawer Slot (78 mm, Dovetails + Clips)", c_main_r.removeSplitter(), (0.32, 0.37, 0.42))
-    add_part(grp_base, "Right_Rail_Frame_F",   "Interlocking Right Rail Frame Front (112 mm, M4 Inserts, Dovetails + Clips)", c_rail_f.removeSplitter(), (0.30, 0.35, 0.40))
-    add_part(grp_base, "Right_Rail_Frame_R",   "Interlocking Right Rail Frame Rear (112 mm, M4 Inserts, Dovetails + Clips)", c_rail_r.removeSplitter(), (0.34, 0.39, 0.44))
+    add_part(grp_base, "Right_Rail_Frame_F",   "Interlocking Right Rail Frame Front (112 mm, Front Motor, M4 Thru-Bolts)", c_rail_f.removeSplitter(), (0.30, 0.35, 0.40))
+    add_part(grp_base, "Right_Rail_Frame_R",   "Interlocking Right Rail Frame Rear (112 mm, Clear Drain Spout, M4 Thru-Bolts)", c_rail_r.removeSplitter(), (0.34, 0.39, 0.44))
 
     # -------------------------------------------------------------------------
     # 02. TRUE RACK-AND-PINION + CAPTIVE DOVETAIL COVER LIFTER (100% FUNCTIONAL & SUPPORT-FREE!)
@@ -844,45 +864,45 @@ def build_v6_assembly(save_path=None):
     COV_PITCH = math.pi * COV_MOD    # 4.71239 mm
 
     # 1. Cover_Lifter_Column (prints 100% support-free laid flat on X = -34.0 face!)
-    #    - 30 x 52 x 8 mm base foot (X=-34..-4, Y=99..151, Z=78..86) w/ 4x counterbored M4 holes!
+    #    - 30 x 52 x 8 mm base foot (X=-34..-4, Y=99..151, Z=78..86) w/ 4x WIDE-OPEN M4 through-holes @ X=-19.5/-9.5, Y=112/138!
     col_foot  = Part.makeBox(30.0, 52.0, 8.0, V(-34.0, 99.0, Z_CM))
-    #    - Lower waist (Z=86..106, Y=111..139) leaves 100% open vertical hex-key clearance for all 4x M4 base bolts!
-    col_waist = Part.makeBox(8.0, 28.0, 22.0, V(-34.0, 111.0, Z_CM + 8.0))
-    #    - Main vertical spine & NEMA 17 flange (X=-34..-26, Y=103..149, Z=106..236)
-    col_spine = Part.makeBox(8.0, 46.0, col_h - 28.0, V(-34.0, 103.0, Z_CM + 28.0))
-    #    - Front 45° captive dovetail guide rail (X=-26..-13, centered on Y=108.0, Z=106..234 -> +1.5 mm clear of pinion!)
+    #    - Lower waist (Z=86..106, Y=99..149, X=-34..-26) leaves 100% open vertical hex-key clearance for all 4x M4 base bolts!
+    col_waist = Part.makeBox(8.0, 50.0, 22.0, V(-34.0, 99.0, Z_CM + 8.0))
+    #    - Main vertical spine & NEMA 17 flange (X=-34..-26, Y=99..149, Z=106..236)
+    col_spine = Part.makeBox(8.0, 50.0, col_h - 28.0, V(-34.0, 99.0, Z_CM + 28.0))
+    #    - Front 45° captive dovetail guide rail shifted forward to Y=99.0..105.0 (+1.5 mm clear of ALL 4 NEMA 17 M3 bolt heads @ Y=109.5!)
     dv_prof = [
-        V(-26.5, 106.0, Z_CM + 28.0),
-        V(-19.0, 106.0, Z_CM + 28.0),
-        V(-16.0, 104.5, Z_CM + 28.0),
-        V(-13.0, 104.5, Z_CM + 28.0),
-        V(-13.0, 111.5, Z_CM + 28.0),
-        V(-16.0, 111.5, Z_CM + 28.0),
-        V(-19.0, 110.0, Z_CM + 28.0),
-        V(-26.5, 110.0, Z_CM + 28.0),
-        V(-26.5, 106.0, Z_CM + 28.0),
+        V(-26.5, 100.3, Z_CM + 28.0),
+        V(-19.0, 100.3, Z_CM + 28.0),
+        V(-16.0,  99.0, Z_CM + 28.0),
+        V(-13.0,  99.0, Z_CM + 28.0),
+        V(-13.0, 105.0, Z_CM + 28.0),
+        V(-16.0, 105.0, Z_CM + 28.0),
+        V(-19.0, 103.7, Z_CM + 28.0),
+        V(-26.5, 103.7, Z_CM + 28.0),
+        V(-26.5, 100.3, Z_CM + 28.0),
     ]
     col_dv_rail = Part.Face(Part.makePolygon(dv_prof)).extrude(V(0, 0, col_h - 30.0))
     #    - Rear rack-backup guide wall (X=-26..-13, Y=144.0..149.0, Z=106..234 -> traps rack back @ 143.65, ZERO tooth skip!)
     col_rear_wall = Part.makeBox(13.0, 5.0, col_h - 30.0, V(-26.0, 144.0, Z_CM + 28.0))
-    #    - Bottom StallGuard homing stop bumper (Z=86..90.4, Y=136..141.5 -> stops rack bottom @ 90.6, clears rear M4 wrench!)
-    col_bot_stop  = Part.makeBox(13.0, 5.5, 4.4, V(-26.0, 136.0, Z_CM + 8.0))
+    #    - Bottom StallGuard homing stop bumper (Z=86..90.4, Y=142.5..148.0 -> stops rack bottom @ 90.6, clears Y=138 M4 bolts!)
+    col_bot_stop  = Part.makeBox(13.0, 5.5, 4.4, V(-26.0, 142.5, Z_CM + 8.0))
     col_shp = col_foot.fuse(col_waist).fuse(col_spine).fuse(col_dv_rail).fuse(col_rear_wall).fuse(col_bot_stop)
-    #    - Cut Ø23.0 mm NEMA 17 pilot bore + 4x REAL counterbored M3 holes (31x31 mm @ Y=125±15.5, Z=166±15.5)!
+    #    - Cut Ø23.0 mm NEMA 17 pilot bore + 4x REAL counterbored M3 holes (31x31 mm @ Y=125±15.5, Z=166±15.5 -> 100% OPEN from +X!)
     col_shp = col_shp.cut(Part.makeCylinder(11.5, 14.0, V(-36.0, COV_MOT_Y, COV_MOT_Z), V(1, 0, 0)))
     for dy_17 in (-15.5, +15.5):
         for dz_17 in (-15.5, +15.5):
             col_shp = col_shp.cut(Part.makeCylinder(1.7, 14.0, V(-36.0, COV_MOT_Y + dy_17, COV_MOT_Z + dz_17), V(1, 0, 0)))
             col_shp = col_shp.cut(Part.makeCylinder(3.1,  3.5, V(-29.0, COV_MOT_Y + dy_17, COV_MOT_Z + dz_17), V(1, 0, 0)))
-    #    - Cut 4x REAL counterbored M4 base mounting holes (Ø4.4 mm thru + Ø8.0 x 2.5 mm top counterbore) matching Left Wing inserts!
-    for lx_m4 in (-27.5, -10.5):
-        for ly_m4 in (104.0, 146.0):
+    #    - Cut 4x REAL counterbored M4 base mounting through-holes @ X=-19.5/-9.5, Y=112/138 (100% clear top & bottom!)
+    for lx_m4 in (-19.5, -9.5):
+        for ly_m4 in (112.0, 138.0):
             col_shp = col_shp.cut(Part.makeCylinder(2.2, 12.0, V(lx_m4, ly_m4, Z_CM - 1.0)))
             col_shp = col_shp.cut(Part.makeCylinder(4.0,  3.5, V(lx_m4, ly_m4, Z_CM + 5.5)))
     #    - Skeletonize upper & lower non-motor back spine windows (clear of NEMA 17 M3 holes & rails -> saves PLA + zero overhangs!)
     col_shp = col_shp.cut(Part.makeBox(14.0, 20.0, 28.0, V(-36.0, 115.0, 112.0)))
     col_shp = col_shp.cut(Part.makeBox(14.0, 20.0, 30.0, V(-36.0, 115.0, 196.0)))
-    add_part(grp_cov_fix, "Cover_Lifter_Column", "Cover Lifter Column (4x M4 Base, 4x M3 NEMA17, Captive Dovetail)",
+    add_part(grp_cov_fix, "Cover_Lifter_Column", "Cover Lifter Column (4x M4 Base Thru, 4x Open M3 NEMA17, Captive Dovetail)",
              col_shp.removeSplitter(), COL_PRINT_ORG)
 
     # 2. Motor 2: STEPPERONLINE NEMA 17 mounted flush on X = -34.0 mm (body X=-72..-34, D-shaft X=-34..-10.5!)
@@ -908,27 +928,27 @@ def build_v6_assembly(save_path=None):
     rack_z_list  = [COV_MOT_Z + (k - 15.5) * COV_PITCH for k in range(20)]
     c_rack = make_rack_profile_x(x0=-24.0, face_w=8.0, y_pitch=rack_y_pitch, y_back=143.65,
                                  z_centers=rack_z_list, module_m=COV_MOD, alpha_deg=20.0, flank_clear=0.10)
-    #    4b. Front captive dovetail shoe wrapping column's front 45° dovetail rail w/ 0.30 mm clearance on every face!
-    #        Spans Z=112..178 mm (66 mm bearing length -> >2:1 anti-bind ratio!), X=-24.0..-9.5, Y=101.8..112.4 (+0.6 mm clear of pinion!)
+    #    4b. Front captive dovetail shoe wrapping shifted dovetail rail (Y=99..105) w/ 0.30 mm clearance on every face!
+    #        Spans Z=112..178 mm (66 mm bearing length -> >2:1 anti-bind ratio!), X=-24.0..-9.5, Y=96.5..107.5 (+5.5 mm clear of pinion!)
     shoe_z0, shoe_h = 112.0, 66.0
-    shoe_outer = Part.makeBox(14.5, 10.6, shoe_h, V(-24.0, 101.8, shoe_z0))
+    shoe_outer = Part.makeBox(14.5, 11.0, shoe_h, V(-24.0, 96.5, shoe_z0))
     #        Cut matching dovetail pocket (+0.30 mm clearance around col_dv_rail!)
     dv_cut = [
-        V(-25.0, 105.7, shoe_z0 - 1.0),
-        V(-19.1, 105.7, shoe_z0 - 1.0),
-        V(-16.1, 104.2, shoe_z0 - 1.0),
-        V(-12.7, 104.2, shoe_z0 - 1.0),
-        V(-12.7, 111.8, shoe_z0 - 1.0),
-        V(-16.1, 111.8, shoe_z0 - 1.0),
-        V(-19.1, 110.3, shoe_z0 - 1.0),
-        V(-25.0, 110.3, shoe_z0 - 1.0),
-        V(-25.0, 105.7, shoe_z0 - 1.0),
+        V(-25.0, 100.0, shoe_z0 - 1.0),
+        V(-19.1, 100.0, shoe_z0 - 1.0),
+        V(-16.1,  98.7, shoe_z0 - 1.0),
+        V(-12.7,  98.7, shoe_z0 - 1.0),
+        V(-12.7, 105.3, shoe_z0 - 1.0),
+        V(-16.1, 105.3, shoe_z0 - 1.0),
+        V(-19.1, 104.0, shoe_z0 - 1.0),
+        V(-25.0, 104.0, shoe_z0 - 1.0),
+        V(-25.0, 100.0, shoe_z0 - 1.0),
     ]
     c_shoe = shoe_outer.cut(Part.Face(Part.makePolygon(dv_cut)).extrude(V(0, 0, shoe_h + 2.0)))
     #    4c. Rear rack-to-bridge tie wall (X=-16.0..-9.5, Y=138.8..143.65, Z=136..178 -> +1.8 mm clear of pinion tips @ 137.0!)
     c_rack_ext = Part.makeBox(6.5, 4.85, 42.0, V(-16.0, 138.8, 136.0))
     #    4d. Side bridge plate clearing pinion hub & NEMA 17 shaft tip (X=-9.5..-3.5 -> +1.0 mm clear of shaft @ -10.5!)
-    c_bridge = Part.makeBox(6.0, 41.85, 42.0, V(-9.5, 101.8, 136.0))
+    c_bridge = Part.makeBox(6.0, 47.15, 42.0, V(-9.5, 96.5, 136.0))
     #    4e. VHB cover arm with 45° support-free flare out to 36 x 28 mm VHB pad (X=+10.0..+13.5, Y=107..143, Z=145..173)
     c_z0 = Z_CM + 63.0  # 141.0 mm (exact match to CM_Draft_Cover flat left side wall!)
     arm_w0 = Part.makePolygon([
@@ -988,38 +1008,43 @@ def build_v6_assembly(save_path=None):
         return blk
 
     sk8_shapes = [
-        make_sk8_shape(ROD_XL, -108.5, RAIL_Z),
-        make_sk8_shape(ROD_XR, -108.5, RAIL_Z),
-        make_sk8_shape(ROD_XL,  145.5, RAIL_Z),
-        make_sk8_shape(ROD_XR,  145.5, RAIL_Z),
+        make_sk8_shape(ROD_XL, -106.5, RAIL_Z),
+        make_sk8_shape(ROD_XR, -106.5, RAIL_Z),
+        make_sk8_shape(ROD_XL,  143.5, RAIL_Z),
+        make_sk8_shape(ROD_XR,  143.5, RAIL_Z),
     ]
-    add_part(grp_y_fix, "SK8_Shaft_Supports", "4x SK8 Aluminum Rod Supports (M4 Bolted to Heat-Set Inserts)",
+    add_part(grp_y_fix, "SK8_Shaft_Supports", "4x SK8 Aluminum Rod Supports (M4 Through-Bolts + Nuts)",
              Part.makeCompound(sk8_shapes), COL_ALU_SILVER)
 
     kp08_shapes = [
-        make_kp08_shape(SCREW_X, -125.5, RAIL_Z + 5.0),
-        make_kp08_shape(SCREW_X,  162.5, RAIL_Z + 5.0),
+        make_kp08_shape(SCREW_X, -123.5, RAIL_Z + 5.0),
+        make_kp08_shape(SCREW_X,  161.5, RAIL_Z + 5.0),
     ]
-    add_part(grp_y_fix, "KP08_Pillow_Blocks", "2x KP08 Leadscrew Bearings (M4 Bolted to Heat-Set Inserts)",
+    add_part(grp_y_fix, "KP08_Pillow_Blocks", "2x KP08 Leadscrew Bearings (M4 Through-Bolts + Nuts)",
              Part.makeCompound(kp08_shapes), COL_ALU_SILVER)
 
-    # Rear NEMA 17 L-Bracket w/ bolted 4x M4 base flange + 4x REAL NEMA 17 M3 counterbored holes (31x31 mm)!
-    n17_wall = Part.makeBox(60.0, 10.0, 48.0, V(SCREW_X - 30.0, 194.0, RAIL_Z))
-    n17_base = Part.makeBox(60.0, 24.0, 6.0,  V(SCREW_X - 30.0, 180.0, RAIL_Z))
-    n17_rib_l = Part.makeBox(6.0, 14.0, 32.0, V(SCREW_X - 30.0, 180.0, RAIL_Z + 6.0))
-    n17_rib_r = Part.makeBox(6.0, 14.0, 32.0, V(SCREW_X + 24.0, 180.0, RAIL_Z + 6.0))
-    n17_brkt = n17_wall.fuse(n17_base).fuse(n17_rib_l).fuse(n17_rib_r)
-    # Center Ø23.0 mm NEMA 17 pilot bore + 4x Ø3.4 mm M3 holes (31x31 mm) + front Ø6.2 mm counterbores!
-    n17_brkt = n17_brkt.cut(Part.makeCylinder(11.5, 16.0, V(SCREW_X, 191.0, SHAFT_Z), V(0, 1, 0)))
+    # FRONT Wide-Eared NEMA 17 Bracket (Y=-168..-142 -> 100% clear of ChargeMaster right-side drain spout!)
+    # Bolt Motor 1 into the open +Y face first (4x M3 — ZERO base blocking bottom 2 M3 bolts!),
+    # then drop 4x M4 through-bolts straight down through the wide side ears (X=146,208; Y=-161,-149) into open air underneath!
+    n17_wall  = Part.makeBox(46.0, 8.0, 44.0, V(SCREW_X - 23.0, -168.0, RAIL_Z))     # X=154..200, Y=-168..-160, Z=112..156
+    n17_ear_l = Part.makeBox(16.0, 26.0, 6.0, V(138.0, -168.0, RAIL_Z))              # Left open ear (X=138..154, Y=-168..-142)
+    n17_ear_r = Part.makeBox(16.0, 26.0, 6.0, V(200.0, -168.0, RAIL_Z))              # Right open ear (X=200..216, Y=-168..-142)
+    # 2x 45° outer-edge stiffening gussets right at X=152..156 & 198..202 (clear of X=146/208 M4 heads & X=161.5/192.5 M3 heads!)
+    g_pts_l = [V(153.5, -160.0, RAIL_Z + 6.0), V(153.5, -142.0, RAIL_Z + 6.0), V(153.5, -160.0, RAIL_Z + 24.0), V(153.5, -160.0, RAIL_Z + 6.0)]
+    g_pts_r = [V(197.5, -160.0, RAIL_Z + 6.0), V(197.5, -142.0, RAIL_Z + 6.0), V(197.5, -160.0, RAIL_Z + 24.0), V(197.5, -160.0, RAIL_Z + 6.0)]
+    n17_gus_l = Part.Face(Part.makePolygon(g_pts_l)).extrude(V(3.0, 0, 0))           # X=153.5..156.5 (+5 mm from M3, +7.5 mm from M4!)
+    n17_gus_r = Part.Face(Part.makePolygon(g_pts_r)).extrude(V(3.0, 0, 0))           # X=197.5..200.5 (+5 mm from M3, +7.5 mm from M4!)
+    n17_brkt = n17_wall.fuse(n17_ear_l).fuse(n17_ear_r).fuse(n17_gus_l).fuse(n17_gus_r)
+    # Center Ø23.0 mm NEMA 17 pilot bore + 4x Ø3.4 mm M3 through-holes (31x31 mm @ Z=132±15.5, 100% OPEN on +Y face!)
+    n17_brkt = n17_brkt.cut(Part.makeCylinder(11.5, 16.0, V(SCREW_X, -172.0, SHAFT_Z), V(0, 1, 0)))
     for dx_17 in (-15.5, +15.5):
         for dz_17 in (-15.5, +15.5):
-            n17_brkt = n17_brkt.cut(Part.makeCylinder(1.7, 16.0, V(SCREW_X + dx_17, 191.0, SHAFT_Z + dz_17), V(0, 1, 0)))
-            n17_brkt = n17_brkt.cut(Part.makeCylinder(3.1, 6.0,  V(SCREW_X + dx_17, 193.5, SHAFT_Z + dz_17), V(0, 1, 0)))
-    # 4x Ø4.4 mm M4 base mounting through-holes aligned with Right_Rail_Frame_R M4 heat-set inserts!
-    for bx_n in (SCREW_X - 23.0, SCREW_X + 23.0):
-        for by_n in (184.0, 198.0):
-            n17_brkt = n17_brkt.cut(Part.makeCylinder(2.2, 12.0, V(bx_n, by_n, RAIL_Z - 1.0)))
-    add_part(grp_y_fix, "Y_NEMA17_Bracket", "NEMA 17 Rear L-Bracket (4x M3 NEMA17 + 4x M4 Base Holes)",
+            n17_brkt = n17_brkt.cut(Part.makeCylinder(1.7, 16.0, V(SCREW_X + dx_17, -172.0, SHAFT_Z + dz_17), V(0, 1, 0)))
+    # 4x Ø4.4 mm M4 side-ear through-holes (100% open top-down hex-key & underside nut access!)
+    for bx_n in (146.0, 208.0):
+        for by_n in (-161.0, -149.0):
+            n17_brkt = n17_brkt.cut(Part.makeCylinder(2.2, 14.0, V(bx_n, by_n, RAIL_Z - 2.0)))
+    add_part(grp_y_fix, "Y_NEMA17_Bracket", "Front Wide-Ear NEMA 17 Bracket (4x Open M3 + 4x Open M4 Thru)",
              n17_brkt.removeSplitter(), COL_PRINT_ORG)
 
     rods = Part.makeCompound([
@@ -1028,14 +1053,15 @@ def build_v6_assembly(save_path=None):
     ])
     add_part(grp_y_fix, "Y_Linear_Rods", "2x Ø8x300 mm Linear Rods (Uncut!)", rods, COL_STEEL)
 
-    leadscrew = Part.makeCylinder(4.0, ROD_LEN, V(SCREW_X, ROD_Y0, SHAFT_Z), V(0, 1, 0))
+    # Uncut 300 mm T8 leadscrew shifted forward to Y=-137..+163 -> engages rear KP08 (@ 161.5) & front coupler!
+    leadscrew = Part.makeCylinder(4.0, ROD_LEN, V(SCREW_X, -137.0, SHAFT_Z), V(0, 1, 0))
     add_part(grp_y_fix, "Y_Leadscrew", "T8x300 mm Leadscrew (Uncut!)", leadscrew, COL_STEEL)
 
-    coupler = Part.makeCylinder(9.5, 25.0, V(SCREW_X, 168.5, SHAFT_Z), V(0, 1, 0))
-    add_part(grp_y_fix, "Y_Coupler", "5mm->8mm Flex Coupler (Included)", coupler, COL_ALU_SILVER)
+    coupler = Part.makeCylinder(9.5, 25.0, V(SCREW_X, -156.5, SHAFT_Z), V(0, 1, 0))
+    add_part(grp_y_fix, "Y_Coupler", "5mm->8mm Flex Coupler (Front Drive)", coupler, COL_ALU_SILVER)
 
-    y_n17 = make_nema17_shape(V(SCREW_X, 204.0, SHAFT_Z), V(0, -1, 0), body_len=38.0, shaft_len=23.5)
-    add_part(grp_y_fix, "Y_Motor_NEMA17", "Motor 1: NEMA 17 Y-Reach (SKR YM, 4x M3 Bolted)", y_n17, COL_STEPPER_BLK)
+    y_n17 = make_nema17_shape(V(SCREW_X, -168.0, SHAFT_Z), V(0, 1, 0), body_len=38.0, shaft_len=23.5)
+    add_part(grp_y_fix, "Y_Motor_NEMA17", "Motor 1: Front NEMA 17 Y-Reach (SKR YM, 4x M3 Bolted)", y_n17, COL_STEPPER_BLK)
 
     # -------------------------------------------------------------------------
     # 04. SIMPLIFIED LOW-PROFILE Y-CARRIAGE + SIDE-BY-SIDE MG995 LIFT & STRAIGHT DIRECT-DRIVE NEMA 14!
@@ -1085,17 +1111,17 @@ def build_v6_assembly(save_path=None):
             for sy_m4 in (-12.0, +12.0):
                 y_car = y_car.cut(Part.makeCylinder(2.2, 12.0, V(rx + sx_m4, PICK_Y + sy_m4, SHAFT_Z + 9.0)))
                 y_car = y_car.cut(Part.makeCylinder(4.0, 28.0, V(rx + sx_m4, PICK_Y + sy_m4, SHAFT_Z + 14.5)))
-    # Cut T8 brass nut barrel bore (Ø10.6 mm) + 4x M3 heat-set insert bores (Ø4.2 x 6.0 mm @ Ø16 mm BCD, ±45°)!
+    # Cut T8 brass nut barrel bore (Ø10.6 mm) + 4x M3 FULL THROUGH-HOLES (Ø3.4 mm @ Ø16 mm BCD, ±45° -> M3 bolts + nuts!)
     y_car = y_car.cut(Part.makeCylinder(5.3, 16.0, V(SCREW_X, PICK_Y - 26.0, SHAFT_Z), V(0, 1, 0)))
     for ang_n in (45.0, 135.0, 225.0, 315.0):
         nx = SCREW_X + 8.0 * math.cos(math.radians(ang_n))
         nz = SHAFT_Z + 8.0 * math.sin(math.radians(ang_n))
-        y_car = y_car.cut(Part.makeCylinder(2.1, 6.5, V(nx, PICK_Y - 23.5, nz), V(0, 1, 0)))
-    # Cut MG995 pass-through window (41.4 x 20.6 mm) + 4x REAL M3 heat-set insert bores (Ø4.2 x 5.8 mm @ 49.5x10 mm)!
+        y_car = y_car.cut(Part.makeCylinder(1.7, 14.0, V(nx, PICK_Y - 26.0, nz), V(0, 1, 0)))
+    # Cut MG995 pass-through window (41.4 x 20.6 mm) + 4x M3 FULL THROUGH-HOLES (Ø3.4 mm @ 49.5x10 mm -> M3 bolts + nuts!)
     y_car = y_car.cut(Part.makeBox(41.4, 10.0, 20.6, V(MG3_X - 20.7, MG3_BULK_Y0 - 2.0, MG3_Z - 10.3)))
     for dx_srv in (-24.75, +24.75):
         for dz_srv in (-5.0, +5.0):
-            y_car = y_car.cut(Part.makeCylinder(2.1, 6.0, V(MG3_X + dx_srv, MG3_BULK_Y1 - 5.5, MG3_Z + dz_srv), V(0, 1, 0)))
+            y_car = y_car.cut(Part.makeCylinder(1.7, 14.0, V(MG3_X + dx_srv, MG3_BULK_Y0 - 4.0, MG3_Z + dz_srv), V(0, 1, 0)))
     # Relief clearance in right guide rail for MG995 nose (Y=133..136)
     y_car = y_car.cut(Part.makeBox(44.0, 6.0, 22.0, V(MG3_X - 22.0, MG3_BULK_Y0 - 3.5, MG3_Z - 11.0)))
     add_part(grp_y_mov, "Y_Carriage", "Simplified Low-Profile Y-Carriage (M3/M4 Only, MG995 Bulkhead)",
@@ -1550,13 +1576,17 @@ def build_v6_assembly(save_path=None):
     root.addObject(grp_elec)
 
     TRAY_Z0 = 0.0
-    TRAY_X0, TRAY_W = 9.5, 108.0
+    TRAY_X0, TRAY_W = 8.25, 110.5          # 0.25 mm slip gap to Riser_Cradle inner walls @ X=8.0 & 119.0!
     TRAY_Y0, TRAY_L = 10.0, 242.0
     tray_base = Part.makeBox(TRAY_W, TRAY_L, 3.0, V(TRAY_X0, TRAY_Y0, TRAY_Z0))
-    tray_l = Part.makeBox(3.5, TRAY_L, 12.0, V(TRAY_X0, TRAY_Y0, TRAY_Z0))
-    tray_r = Part.makeBox(3.5, TRAY_L, 12.0, V(TRAY_X0 + TRAY_W - 3.5, TRAY_Y0, TRAY_Z0))
+    tray_l = Part.makeBox(4.0, TRAY_L, 12.0, V(TRAY_X0, TRAY_Y0, TRAY_Z0))
+    tray_r = Part.makeBox(4.0, TRAY_L, 12.0, V(TRAY_X0 + TRAY_W - 4.0, TRAY_Y0, TRAY_Z0))
     tray_pull = Part.makeBox(44.0, 8.0, 12.0, V(CX - 22.0, TRAY_Y0 + TRAY_L, TRAY_Z0))
     tray = tray_base.fuse(tray_l).fuse(tray_r).fuse(tray_pull)
+    # Joint 6: 4x vertical sliding dovetail wedges locking Electronics_Tray into Riser_Cradle_Front (@ Y=60) & Rear (@ Y=205)!
+    for y_tr in (60.0, 205.0):
+        tray = tray.fuse(make_dovetail_prism(V(8.25,   y_tr, 0.0), V(-1, 0, 0), 0.0, 10.0, 5.4, 8.2, 5.5, clear=0.0, root_ext=1.5))
+        tray = tray.fuse(make_dovetail_prism(V(118.75, y_tr, 0.0), V( 1, 0, 0), 0.0, 10.0, 5.4, 8.2, 5.5, clear=0.0, root_ext=1.5))
     # Skeletonize Electronics_Tray floor w/ large ventilation slots (strictly clear of all 5x official SKR & 4x RPi standoffs!)
     # Official BTT SKR Mini E3 V3.0 (BTT E3 SKR MINI V3.0_SIZE_20220301.pdf, +90° CCW so USB/SD face +Y toward RPi):
     #   World standoff XY: (31.22, 43.39), (31.02, 105.55), (66.20, 25.53), (68.84, 57.34), (95.69, 121.22)
@@ -1641,12 +1671,12 @@ def build_v6_assembly(save_path=None):
     grp_wire.Label = "09 3D Wire Routing & Cable Channels (Zero-Collision)"
     root.addObject(grp_wire)
 
-    # Route 1: Motor 1 Y-Axis NEMA 17 -> drops behind Right_Rail_Frame_R (Y=212) -> enters open right cradle window (Y=196) -> SKR YM!
+    # Route 1: Front Motor 1 Y-Axis NEMA 17 -> drops outside Right_Rail_Frame_F (X=206, clear of Carousel & braces) -> enters open tie_web window (Y=68, Z=26) -> SKR YM!
     w_m1 = make_wire_pipe([
-        V(SCREW_X, 212.0, 107.0), V(SCREW_X, 212.0, 34.0), V(146.0, 196.0, 34.0),
-        V(108.0, 196.0, 34.0), V(108.0, 68.0, 22.0), V(98.5, 68.0, 22.0),
+        V(SCREW_X, -188.0, 108.0), V(206.0, -188.0, 108.0), V(206.0, -188.0, 26.0),
+        V(206.0, 68.0, 26.0), V(98.5, 68.0, 26.0),
     ], radius=2.0)
-    add_part(grp_wire, "Harness_M1_Y_NEMA17", "Route 1: Motor 1 NEMA 17 -> SKR YM", w_m1, COL_WIRE_STEP)
+    add_part(grp_wire, "Harness_M1_Y_NEMA17", "Route 1: Front Motor 1 NEMA 17 -> SKR YM", w_m1, COL_WIRE_STEP)
 
     # Route 2: Motor 2 Cover Lifter NEMA 17 -> drops cleanly left of Left Wing -> enters open Left Wing window (Z=36) -> SKR ZAM (-X edge)!
     w_m2 = make_wire_pipe([

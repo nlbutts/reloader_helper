@@ -92,8 +92,8 @@ def export_all_v6_stls(doc=None, out_dir=None):
         ("08_Cover_Lifter_Column.stl",                   reorigin_flat(raw("Cover_Lifter_Column"), V(0, 1, 0), -90.0)),
         ("09_Cover_Lift_Pinion_14T.stl",                 reorigin_flat(raw_local("Cover_Lift_Pinion"), V(0, 1, 0), -90.0)),
         ("10_Cover_VHB_Carriage.stl",                    reorigin_flat(raw("Cover_VHB_Carriage"), V(0, 1, 0), -90.0)),
-        # 4. Y-Reach & Moving Dump Carriage (MG995 Short-Lift + Direct-Drive NEMA 14 + Captive Pan Cradle!)
-        ("11_Y_NEMA17_Bracket.stl",                      reorigin_flat(raw("Y_NEMA17_Bracket"))),
+        # 4. Y-Reach & Moving Dump Carriage (Front Wide-Ear NEMA 17 Bracket laid flat on -Y face -> 100% support-free!)
+        ("11_Y_NEMA17_Bracket.stl",                      reorigin_flat(raw("Y_NEMA17_Bracket"), V(1, 0, 0), -90.0)),
         ("12_Y_Carriage.stl",                            reorigin_flat(raw("Y_Carriage"), V(1, 0, 0), 90.0)),
         ("13_Short_Lift_Block.stl",                      reorigin_flat(raw("Short_Lift_Block"), V(1, 0, 0), 180.0)),
         ("14_Pan_Fork_Top_Retainer.stl",                 reorigin_flat(raw("Pan_Fork_Top_Retainer"))),
