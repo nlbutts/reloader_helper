@@ -1,4 +1,4 @@
-"""Export all 23 bed-ready Bambu P1S STL files for Auto-Dump V6 (Ultra-Low-Profile Desk-Skeleton).
+"""Export all 24 bed-ready Bambu P1S STL files for Auto-Dump V6 (Ultra-Low-Profile Desk-Skeleton).
 
 Run with FreeCAD:
     freecadcmd export_v6_stls.py
@@ -80,8 +80,8 @@ def export_all_v6_stls(doc=None, out_dir=None):
     parts = [
         # 1. Lightweight 6 mm Desk Alignment Skeleton (NO giant base slabs!)
         ("01_Desk_Skeleton_Front.stl",                   reorigin_flat(raw("Desk_Skeleton_Front"))),
-        # Rotate Rear Skeleton 180° in Z so its open 60x84 mm rear-right notch automatically clears Bambu P1S 18x28 mm front-left cutter zone!
-        ("02_Desk_Skeleton_Rear.stl",                    reorigin_flat(raw("Desk_Skeleton_Rear"), V(0, 0, 1), 180.0)),
+        ("02a_Desk_Skeleton_Rear_Left.stl",              reorigin_flat(raw("Desk_Skeleton_Rear_Left"))),
+        ("02b_Desk_Skeleton_Rear_Right.stl",             reorigin_flat(raw("Desk_Skeleton_Rear_Right"))),
         # 2. Ultra-Low 78 mm Cradle & Right Rail Frame (4 modular P1S pieces, all <= 83 mm tall!)
         ("03_Riser_Cradle_Front.stl",                    reorigin_flat(raw("Riser_Cradle_Front"))),
         ("04_Riser_Cradle_Rear.stl",                     reorigin_flat(raw("Riser_Cradle_Rear"))),

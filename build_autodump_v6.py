@@ -575,37 +575,44 @@ def build_v6_assembly(save_path=None):
     skel_f = skel_f.cut(Part.makeBox(56.5, 22.5, SKEL_H + 2.0, V(137.75, -134.25, -1.0)))    # Front Rail Pier
     skel_f = skel_f.cut(Part.makeBox(56.5, 24.5, SKEL_H + 2.0, V(137.75, 5.75, -1.0)))       # Mid Rail Pier
 
-    # 1b. Desk_Skeleton_Rear (X = -40..202 -> 242.0 mm, Y = 39.15..280.25 -> 241.1 mm, 100% single monolithic solid!)
-    #     Trims unused rear-right (60x84 mm) & rear-left (26x96 mm) corners so it clears Bambu P1S 18x28 mm
-    #     front-left filament-cutter exclusion zone by +49 mm X / +63 mm Y (and keeps 7+ mm bed-edge margins!)
-    #     100% backward-compatible with Desk_Skeleton_Front (Joint 1) & Riser_Cradle_Rear (Joint 5d)!
-    sr_outer_l  = Part.makeBox(6.0,   144.0,  SKEL_H, V(-40.0,  40.0,  0.0))  # Wraps Left VHB Wing (Y=40..184)
-    sr_left     = Part.makeBox(12.0,  144.0,  SKEL_H, V(-34.0,  40.0,  0.0))  # Front-left rail (Y=40..184)
-    sr_cradle_l = Part.makeBox(9.75,   96.25, SKEL_H, V(-14.0, 184.0,  0.0))  # Hugs Riser_Cradle_Rear left wall (opens 26x96 rear-left notch!)
-    sr_right    = Part.makeBox(8.0,   156.0,  SKEL_H, V(194.0,  40.0,  0.0))  # Right rail (X=194..202, stops at Y=196 behind pier_r!)
-    sr_join     = Part.makeBox(242.0,  12.0,  SKEL_H, V(-40.0,  40.0,  0.0))  # Joint 1 mating beam (100% compatible!)
-    sr_mid      = Part.makeBox(242.0,  14.0,  SKEL_H, V(-40.0, 165.0,  0.0))  # Ties left pad & pier_r right clip
-    sr_rtie     = Part.makeBox(70.75,  11.75, SKEL_H, V(131.25, 184.25, 0.0)) # Cross-tie immediately behind pier_r (Y=184.25..196.0)
-    sr_cradle_r = Part.makeBox(10.75,  96.0,  SKEL_H, V(131.25, 184.25, 0.0)) # Hugs Riser_Cradle_Rear right wall (opens 60x84 rear-right notch!)
-    sr_back     = Part.makeBox(156.0,   9.0,  SKEL_H, V(-14.0, 271.25, 0.0))  # Compact rear tie beam (Y=271.25..280.25, 5.4 mm behind 5d clip!)
-    sr_lpad     = Part.makeBox(18.0,   30.0,  SKEL_H, V(-22.0, 154.0,  0.0))  # Anchors Riser_Cradle_Rear left snap-clip solidly!
-    sr_wpad     = Part.makeBox(30.0,   12.0,  SKEL_H, V(-34.0,  86.75, 0.0))  # Solid snap-clip bar in front of Left VHB Wing!
-    skel_r = (sr_outer_l.fuse(sr_left).fuse(sr_cradle_l).fuse(sr_right)
-              .fuse(sr_join).fuse(sr_mid).fuse(sr_rtie).fuse(sr_cradle_r)
-              .fuse(sr_back).fuse(sr_lpad).fuse(sr_wpad))
-    skel_r = skel_r.cut(Part.makeBox(135.5, 236.0,  SKEL_H + 2.0, V(-4.25,   35.25, -1.0)))  # Riser Rear walls + open tray
-    skel_r = skel_r.cut(Part.makeBox(30.5,   52.5,  SKEL_H + 2.0, V(-34.25,  98.75, -1.0)))  # Left VHB Wing
-    skel_r = skel_r.cut(Part.makeBox(8.5,   148.25, SKEL_H + 2.0, V(130.25,  36.0,  -1.0)))  # Tie web (ends at Y=184.0 + 0.25 clear!)
-    skel_r = skel_r.cut(Part.makeBox(56.5,   24.5,  SKEL_H + 2.0, V(137.75, 159.75, -1.0)))  # Rear Rail Pier
+    # 1b. Open-Rear Desk Skeleton Left & Right Rails (removed +Y rear cross-bar behind Y=196!)
+    #     - Desk_Skeleton_Rear_Left  : 35.8 x 144.9 x 6.0 mm (locks Joint 1 left + Left VHB Wing + Cradle Rear left wall!)
+    #     - Desk_Skeleton_Rear_Right : 74.8 x 156.9 x 6.0 mm (locks Joint 1 right + Rear Rail Pier on 3 sides!)
+    #     - 100% backward-compatible with Desk_Skeleton_Front (Joint 1 @ Y=40 unchanged) & all 4 Cradle modules!
+    #     - Bonus: leaves the rear Electronics_Tray drawer bay 100% unobstructed on the desk!
+    srl_outer = Part.makeBox(6.0,   144.0, SKEL_H, V(-40.0,  40.0,  0.0))   # Continuous outer spine wrapping Left VHB Wing
+    srl_left  = Part.makeBox(12.0,  144.0, SKEL_H, V(-34.0,  40.0,  0.0))   # Main left rail (Y=40..184)
+    srl_join  = Part.makeBox(35.75,  12.0, SKEL_H, V(-40.0,  40.0,  0.0))   # Joint 1 left mating beam (X=-40..-4.25)
+    srl_wpad  = Part.makeBox(29.75,  12.0, SKEL_H, V(-34.0,  86.75, 0.0))   # Snap-clip bar in front of Left VHB Wing (5c)
+    srl_lpad  = Part.makeBox(17.75,  30.0, SKEL_H, V(-22.0, 154.0,  0.0))   # Anchors Riser_Cradle_Rear left snap-clip (5d)
+    skel_rl = srl_outer.fuse(srl_left).fuse(srl_join).fuse(srl_wpad).fuse(srl_lpad)
+    skel_rl = skel_rl.cut(Part.makeBox(135.5, 236.0, SKEL_H + 2.0, V(-4.25,  35.25, -1.0)))  # Riser Rear clearance
+    skel_rl = skel_rl.cut(Part.makeBox(30.5,   52.5, SKEL_H + 2.0, V(-34.25, 98.75, -1.0)))  # Left VHB Wing cutout
 
-    # Joint 1: Desk_Skeleton_Front <-> Desk_Skeleton_Rear (3x sliding dovetails @ Y=40 + 2x PLA click-snap clips!)
+    srr_right = Part.makeBox(12.0,  156.0, SKEL_H, V(194.0,   40.0,  0.0))  # Flush right rail (X=194..206, Y=40..196)
+    srr_join  = Part.makeBox(67.25,  12.0, SKEL_H, V(138.75,  40.0,  0.0))  # Joint 1 right mating beam (X=138.75..206)
+    srr_fstop = Part.makeBox(67.25,  11.75, SKEL_H, V(138.75, 148.0, 0.0))  # Front stop immediately ahead of pier_r (Y=148..159.75)
+    srr_rtie  = Part.makeBox(74.75,  11.75, SKEL_H, V(131.25, 184.25, 0.0)) # Rear stop behind pier_r & tie_web (X=131.25..206)
+    skel_rr = srr_right.fuse(srr_join).fuse(srr_fstop).fuse(srr_rtie)
+    skel_rr = skel_rr.cut(Part.makeBox(135.5, 236.0,  SKEL_H + 2.0, V(-4.25,   35.25, -1.0)))  # Riser Rear clearance
+    skel_rr = skel_rr.cut(Part.makeBox(8.5,   148.25, SKEL_H + 2.0, V(130.25,  36.0,  -1.0)))  # Tie web (ends at Y=184.0 + 0.25)
+    skel_rr = skel_rr.cut(Part.makeBox(56.5,   24.5,  SKEL_H + 2.0, V(137.75, 159.75, -1.0)))  # Rear Rail Pier pocket
+
+    # Joint 1: Desk_Skeleton_Front <-> Desk_Skeleton_Rear_Left/Right (3x sliding dovetails @ Y=40 + 2x PLA click-snap clips!)
     for dt_x in (-14.0, 152.0, 192.0):
         skel_f = skel_f.fuse(make_dovetail_prism(V(dt_x, 40.0, 0.0), V(0, 1, 0), 0.0, SKEL_H, 7.2, 10.8, 7.5, clear=0.0))
-        skel_r = skel_r.cut(make_dovetail_prism(V(dt_x, 40.0, 0.0), V(0, 1, 0), 0.0, SKEL_H, 7.2, 10.8, 7.5, clear=0.20, z_pad=0.5))
-    # 2x Vertical click-snap clips locking Front <-> Rear skeleton in Z at X=-27.5 (root @ -38.5) and X=172.0!
+        dt_cut = make_dovetail_prism(V(dt_x, 40.0, 0.0), V(0, 1, 0), 0.0, SKEL_H, 7.2, 10.8, 7.5, clear=0.20, z_pad=0.5)
+        if dt_x < 0.0:
+            skel_rl = skel_rl.cut(dt_cut)
+        else:
+            skel_rr = skel_rr.cut(dt_cut)
+    # 2x Vertical click-snap clips locking Front <-> Rear Left/Right in Z at X=-27.5 (root @ -36.0) and X=172.0!
     for sx_j, tdir_j in [(-27.5, V(1, 0, 0)), (172.0, V(1, 0, 0))]:
         ha, hc, mc = make_snap_clip_features(V(sx_j, 40.0, 0.0), V(0, -1, 0), tdir_j, gap=0.0, L=12.0, t=1.8, bead_w=5.0)
-        skel_r = skel_r.fuse(ha).cut(hc)
+        if sx_j < 0.0:
+            skel_rl = skel_rl.fuse(ha).cut(hc)
+        else:
+            skel_rr = skel_rr.fuse(ha).cut(hc)
         skel_f = skel_f.cut(mc)
 
     # Ultra-Low ChargeMaster Link Cradle (ONLY 78 mm tall! Sits directly on desk Z = 0..78 mm!)
@@ -795,25 +802,23 @@ def build_v6_assembly(save_path=None):
     ha, hc, mc = make_snap_clip_features(V(194.0, -123.0, 0.0), V(-1, 0, 0), V(0, 1, 0), gap=0.25)
     skel_f = skel_f.fuse(ha).cut(hc)
     c_rail_f = c_rail_f.cut(mc)
-    #   5c. Desk_Skeleton_Rear -> Riser_Cradle_Front Left Wing (front face Y=99.0 at X=-19.0)
+    #   5c. Desk_Skeleton_Rear_Left -> Riser_Cradle_Front Left Wing (front face Y=99.0 at X=-19.0)
     ha, hc, mc = make_snap_clip_features(V(-19.0, 99.0, 0.0), V(0, 1, 0), V(1, 0, 0), gap=0.25)
-    skel_r = skel_r.fuse(ha).cut(hc)
+    skel_rl = skel_rl.fuse(ha).cut(hc)
     c_main_f = c_main_f.cut(mc)
-    #   5d. Desk_Skeleton_Rear -> Riser_Cradle_Rear (left wall X=-4.0 at Y=173 & rear legs Y=271.0 at X=2 & X=125)
+    #   5d. Desk_Skeleton_Rear_Left -> Riser_Cradle_Rear (left wall X=-4.0 at Y=173; open rear bay for Electronics_Tray!)
     ha, hc, mc = make_snap_clip_features(V(-4.0, 173.0, 0.0), V(1, 0, 0), V(0, 1, 0), gap=0.25)
-    skel_r = skel_r.fuse(ha).cut(hc)
+    skel_rl = skel_rl.fuse(ha).cut(hc)
     c_main_r = c_main_r.cut(mc)
-    ha, hc, mc = make_snap_clip_features(V(125.0, 271.0, 0.0), V(0, -1, 0), V(1, 0, 0), gap=0.25)
-    skel_r = skel_r.fuse(ha).cut(hc)
-    c_main_r = c_main_r.cut(mc)
-    #   5e. Desk_Skeleton_Rear -> Right_Rail_Frame_R (rear pier right face X=194.0 at Y=172)
+    #   5e. Desk_Skeleton_Rear_Right -> Right_Rail_Frame_R (rear pier right face X=194.0 at Y=172)
     ha, hc, mc = make_snap_clip_features(V(194.0, 172.0, 0.0), V(-1, 0, 0), V(0, 1, 0), gap=0.25)
-    skel_r = skel_r.fuse(ha).cut(hc)
+    skel_rr = skel_rr.fuse(ha).cut(hc)
     c_rail_r = c_rail_r.cut(mc)
 
     # Note: Desk_Skeleton_Front also receives snap-clips for Carousel_Slide_Housing & Control_Pod_Body below,
     # so we register Desk_Skeleton_Front AFTER those clips are fused/cut!
-    add_part(grp_base, "Desk_Skeleton_Rear",   "Snap-Together Desk Skeleton Rear (6 mm, Dovetails + Clips)", skel_r.removeSplitter(), (0.69, 0.72, 0.75))
+    add_part(grp_base, "Desk_Skeleton_Rear_Left",  "Snap-Together Desk Skeleton Rear Left (6 mm, Dovetail + Clips)", skel_rl.removeSplitter(), (0.69, 0.72, 0.75))
+    add_part(grp_base, "Desk_Skeleton_Rear_Right", "Snap-Together Desk Skeleton Rear Right (6 mm, Dovetails + Clips)", skel_rr.removeSplitter(), (0.69, 0.72, 0.75))
     add_part(grp_base, "Riser_Cradle_Front",   "Interlocking Cradle Front + Left Wing (78 mm, Dovetails + Clips)", c_main_f.removeSplitter(), COL_PRINT_SLATE)
     add_part(grp_base, "Riser_Cradle_Rear",    "Interlocking Cradle Rear + Drawer Slot (78 mm, Dovetails + Clips)", c_main_r.removeSplitter(), (0.32, 0.37, 0.42))
     add_part(grp_base, "Right_Rail_Frame_F",   "Interlocking Right Rail Frame Front (112 mm, M4 Inserts, Dovetails + Clips)", c_rail_f.removeSplitter(), (0.30, 0.35, 0.40))

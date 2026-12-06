@@ -110,10 +110,11 @@ PLATES = [
         ],
     },
     {
-        "name": "Plate 2 - Desk Skeleton Rear (0.24mm Fast PLA)",
+        "name": "Plate 2 - Desk Skeleton Rear Left & Right (0.24mm Fast PLA)",
         "layer_height": "0.24",
         "items": [
-            ("02_Desk_Skeleton_Rear.stl", 128.0, 128.0, 0.0, {"wall_loops": "3", "sparse_infill_density": "15%"}),
+            ("02a_Desk_Skeleton_Rear_Left.stl",   86.0, 134.0, 0.0, {"wall_loops": "3", "sparse_infill_density": "15%"}),
+            ("02b_Desk_Skeleton_Rear_Right.stl", 158.0, 134.0, 0.0, {"wall_loops": "3", "sparse_infill_density": "15%"}),
         ],
     },
     {

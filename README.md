@@ -32,7 +32,7 @@ Clone this repo and you can slice and print immediately:
 | `ChargeMaster_AutoDump_V6_Build_Guide.pdf` | Complete **13-page illustrated Bambu P1S Build Manual (Rev 6.5)** with sourced BOM, M3/M4 heat-set insert map (`F1–F10`), 7-plate PLA plan, zero-collision wire routing, wiring diagram, Klipper `printer.cfg`, Python 2-stage lift snippet, and commissioning checklist. |
 | `ChargeMaster_AutoDump_V6_Animation.mp4` / `.gif` | Full 12-stage animated cycle with live 6-axis HUD. |
 | `V5_CoverLift_And_PanLift_Explainer.png` | Visual cutaway explainer of the rack-and-pinion VHB cover lifter (`Motor 2`) and the self-locking `MG90S` Scotch-yoke pan lift (`Motor 3`). |
-| `build_chargemaster_link.py` / `build_autodump_v6.py` / `export_v6_stls.py` / `build_bambu_p1s_3mf.py` / `animate_autodump_v6.py` | Parametric FreeCAD Python scripts to rebuild both `.FCStd` files, re-export all 23 bed-ready STLs, rebuild the 7-plate Bambu P1S PLA `.3mf`, and play/render the animation. |
+| `build_chargemaster_link.py` / `build_autodump_v6.py` / `export_v6_stls.py` / `build_bambu_p1s_3mf.py` / `animate_autodump_v6.py` | Parametric FreeCAD Python scripts to rebuild both `.FCStd` files, re-export all 24 bed-ready STLs, rebuild the 7-plate Bambu P1S PLA `.3mf`, and play/render the animation. |
 
 ---
 
