@@ -332,6 +332,16 @@ def render_plate_thumbnail(plate_num, plate_title, placed_parts, size=512):
         px1, py1 = to_px(x1, y0)
         if p["is_circle"]:
             draw.ellipse([px0, py0, px1, py1], fill=col, outline=(25, 40, 55, 255), width=2)
+        elif "Desk_Skeleton_" in p["fname"]:
+            cx_l, cy_l = p["local_xy"]
+            vs = p["verts"]
+            for i0, i1, i2 in p["tris"]:
+                v0, v1, v2 = vs[i0], vs[i1], vs[i2]
+                if v0[2] > 5.5 and v1[2] > 5.5 and v2[2] > 5.5:
+                    poly = [to_px(cx_l + v0[0], cy_l + v0[1]),
+                            to_px(cx_l + v1[0], cy_l + v1[1]),
+                            to_px(cx_l + v2[0], cy_l + v2[1])]
+                    draw.polygon(poly, fill=col)
         else:
             draw.rectangle([px0, py0, px1, py1], fill=col, outline=(25, 40, 55, 255), width=2)
         short = p["fname"].replace(".stl", "")[3:22]
@@ -368,6 +378,29 @@ def main():
             assert x0 >= 1.5 and x1 <= BED_W - 1.5, f"Plate {p_num} {fname} X out of bed: {x0:.1f}..{x1:.1f}"
             assert y0 >= 1.5 and y1 <= BED_D - 1.5, f"Plate {p_num} {fname} Y out of bed: {y0:.1f}..{y1:.1f}"
             assert dz <= 250.0, f"Plate {p_num} {fname} Z exceeds P1S height: {dz:.1f}"
+
+            # Enforce Bambu Lab P1S 18x28 mm front-left filament-cutter exclusion zone ([0..18, 0..28] + 1 mm safety!)
+            excl_hits = 0
+            for i0, i1, i2 in tris:
+                p0 = (cx + verts[i0][0], cy + verts[i0][1])
+                p1 = (cx + verts[i1][0], cy + verts[i1][1])
+                p2 = (cx + verts[i2][0], cy + verts[i2][1])
+                if max(p0[0], p1[0], p2[0]) < 0.0 or min(p0[0], p1[0], p2[0]) > 19.0:
+                    continue
+                if max(p0[1], p1[1], p2[1]) < 0.0 or min(p0[1], p1[1], p2[1]) > 29.0:
+                    continue
+                for si in range(5):
+                    for sj in range(5 - si):
+                        u, v = si / 4.0, sj / 4.0
+                        w = 1.0 - u - v
+                        px = u * p0[0] + v * p1[0] + w * p2[0]
+                        py = u * p0[1] + v * p1[1] + w * p2[1]
+                        if 0.0 <= px <= 19.0 and 0.0 <= py <= 29.0:
+                            excl_hits += 1
+                            break
+                    if excl_hits:
+                        break
+            assert excl_hits == 0, f"Plate {p_num} {fname} collides with Bambu P1S 18x28 mm cutter exclusion zone!"
 
             is_circle = ("Wheel_" in fname) or ("Gear_" in fname) or ("Pinion_" in fname)
             rec = {
