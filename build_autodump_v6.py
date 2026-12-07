@@ -1486,8 +1486,12 @@ def build_v6_assembly(save_path=None):
         m2_bore = Part.makeCylinder(0.90, 4.9, V(HALL_M2_X, MAG_Y + dy_m2, HALL_PCB_Z_TOP - 0.5))  # Ø1.80 mm PLA M2 self-tap (Z=18..22.4)
         housing = housing.fuse(m2_boss).cut(m2_bore)
 
-    # 6. Rear-right wire pass-through port (X = 98..110, Z = 7.0..16.0 -> above 6 mm desk skeleton!)
-    housing = housing.cut(Part.makeBox(12.0, 22.0, 9.0, V(98.0, -94.0, 7.0)))
+    # 6. Wide open-bottom wire pass-through arches (Z = -0.5..18.0 mm -> 12.0 mm open height above 6 mm desk skeleton;
+    #    100% support-free U-notches when printed upside-down, large enough for full 3-pin Dupont / JST connectors!):
+    #    - Enlarged rear-right loom exit (Y = -98..-70, X = 94..120 -> 28 mm wide x 18 mm tall!)
+    #    - Dedicated front-right Hall-sensor exit directly aligned w/ 3-pin header (Y = -178..-154, X = 92..130 -> ~28 mm wide x 18 mm tall, 24 mm clear of +X snap-clip!)
+    housing = housing.cut(Part.makeBox(26.0, 28.0, 18.5, V(94.0,  -98.0, -0.5)))
+    housing = housing.cut(Part.makeBox(38.0, 24.0, 18.5, V(92.0, -178.0, -0.5)))
     # 7. Snap-together 45° V-grooves on ±X outer rim (8 mm wall!) locking positively into Desk_Skeleton_Front clips!
     for sx_dir, t_dir, px_rim in [(V(1, 0, 0), V(0, 1, 0), CAR_X - 64.0), (V(-1, 0, 0), V(0, 1, 0), CAR_X + 64.0)]:
         ha, hc, mc = make_snap_clip_features(V(px_rim, CAR_Y, 0.0), sx_dir, t_dir, gap=0.25, L=14.0, bead_w=6.0)
