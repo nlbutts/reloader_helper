@@ -164,33 +164,34 @@ def make_hex_prism(flat_to_flat, depth, origin, axis_dir):
     return prism
 
 
-def make_hiletgo_3144e_shape(mag_x, mag_y, pcb_z_top, slot_x_center):
-    """Realistic HiLetgo 3144E (B01NBE2XIR) Hall sensor breakout board (32x14x1.6 mm PCB, component-side DOWN).
-    Black TO-92 3144E sensor tip sits at (mag_x, mag_y, pcb_z_top + 4.2) inside the thin-ceiling pocket!
+def make_hiletgo_3144e_shape(mag_x, mag_y, pcb_z_top, m2_x_offset=9.5, m2_y_spacing=11.1):
+    """Exact caliper-measured 15.11 x 19.11 x 1.6 mm 3144E Hall sensor PCB (B01NBE2XIR) w/ 2x M2 holes.
+    - 2x M2 mounting holes spaced 11.1 mm center-to-center across the 15.11 mm width (±5.55 mm in Y),
+      positioned 9.5 mm from the black TO-92 3144E sensor tip center along +X!
+    - Black TO-92 3144E sensor tip sits at (mag_x, mag_y, pcb_z_top + 4.2) inside the thin-ceiling pocket!
     Returns (pcb_shape, chip_and_hdr_shape) for multi-color FreeCAD visualization.
     """
-    pcb_x0 = mag_x + 5.5   # 5.5 mm lead span from TO-92 sensor center to PCB front edge
-    pcb_y0 = mag_y - 7.0   # 14.0 mm wide PCB centered on mag_y
-    pcb = Part.makeBox(32.0, 14.0, 1.6, V(pcb_x0, pcb_y0, pcb_z_top - 1.6))
-    # Real Ø3.2 mm M3 mounting hole on PCB aligned with housing M3 adjustment slot!
-    pcb = pcb.cut(Part.makeCylinder(1.6, 4.0, V(slot_x_center, mag_y, pcb_z_top - 3.0)))
+    pcb_len = 19.11
+    pcb_wid = 15.11
+    pcb_x0 = mag_x + 3.5               # 3.5 mm lead span from TO-92 sensor center to PCB front edge
+    pcb_y0 = mag_y - 0.5 * pcb_wid     # Centered on mag_y
+    m2_x   = mag_x + m2_x_offset       # 9.5 mm from sensor tip center
+    pcb = Part.makeBox(pcb_len, pcb_wid, 1.6, V(pcb_x0, pcb_y0, pcb_z_top - 1.6))
+    for dy_m2 in (-0.5 * m2_y_spacing, +0.5 * m2_y_spacing):
+        pcb = pcb.cut(Part.makeCylinder(1.1, 4.0, V(m2_x, mag_y + dy_m2, pcb_z_top - 3.0)))
 
-    # Onboard components (component-side DOWN, Z < pcb_z_top - 1.6):
-    # - Blue 10k trimpot (6.8x6.8x6.5 mm), LM393 SOIC-8 IC, 4-pin 2.54 mm male header extending +X
-    trimpot = Part.makeBox(6.8, 6.8, 6.2, V(pcb_x0 + 21.0, mag_y - 3.4, pcb_z_top - 1.6 - 6.2))
-    lm393   = Part.makeBox(5.0, 4.0, 1.8, V(pcb_x0 + 13.0, mag_y - 2.0, pcb_z_top - 1.6 - 1.8))
-    hdr_blk = Part.makeBox(2.5, 10.2, 2.5, V(pcb_x0 + 32.0, mag_y - 5.1, pcb_z_top - 1.6 - 2.5))
-    pins = [Part.makeBox(6.0, 0.65, 0.65, V(pcb_x0 + 34.5, mag_y - 3.81 + i * 2.54 - 0.325, pcb_z_top - 3.2))
-            for i in range(4)]
+    # Onboard components (component-side DOWN, Z < pcb_z_top - 1.6): LED, resistor, 3-pin 2.54 mm male header extending +X
+    hdr_blk = Part.makeBox(2.5, 7.62, 2.5, V(pcb_x0 + pcb_len, mag_y - 3.81, pcb_z_top - 1.6 - 2.5))
+    pins = [Part.makeBox(6.0, 0.65, 0.65, V(pcb_x0 + pcb_len + 2.5, mag_y - 2.54 + i * 2.54 - 0.325, pcb_z_top - 3.2))
+            for i in range(3)]
 
     # Black TO-92 A3144E Hall sensor IC bent gently UP into thin-ceiling pocket (Z = pcb_z_top+2.7 .. pcb_z_top+4.2)!
     ic_head = Part.makeBox(4.1, 3.0, 1.5, V(mag_x - 2.05, mag_y - 1.5, pcb_z_top + 2.7))
     leads = []
     for dy_l in (-1.27, 0.0, +1.27):
-        # Horizontal lead from PCB edge -> bend -> vertical leg up into TO-92 head
-        leads.append(Part.makeBox(5.5, 0.5, 0.5, V(mag_x, mag_y + dy_l - 0.25, pcb_z_top - 1.0)))
+        leads.append(Part.makeBox(3.5, 0.5, 0.5, V(mag_x, mag_y + dy_l - 0.25, pcb_z_top - 1.0)))
         leads.append(Part.makeBox(0.5, 0.5, 3.8, V(mag_x - 0.25, mag_y + dy_l - 0.25, pcb_z_top - 1.0)))
-    comp = Part.makeCompound([trimpot, lm393, hdr_blk, ic_head] + pins + leads)
+    comp = Part.makeCompound([hdr_blk, ic_head] + pins + leads)
     return pcb, comp
 
 
@@ -1417,13 +1418,15 @@ def build_v6_assembly(save_path=None):
 
     BRASS_Z = P["Carousel_Brass_Z"]   # 25.0 mm (wheel Z=23.4..49.4, 1.6 mm floor -> brass at 25.0, +2.23 mm under funnel!)
     N14_FACE_Z = 17.5                 # NEMA 14 front face bolts flush under Z=17.5..22.0 shelf (+0.7 mm SHCS head clear!)
-    # HiLetgo 3144E (B01NBE2XIR) in wide-open FRONT bay:
-    # - Black TO-92 3144E IC tip sits at (MAG_X, MAG_Y) inside a 0.6 mm thin-roof ceiling pocket (Z=20.7..22.2 mm)
+    # HiLetgo 3144E (B01NBE2XIR, caliper-measured 15.11 x 19.11 mm) in wide-open FRONT bay:
+    # - Black TO-92 3144E IC tip sits at (MAG_X, MAG_Y) inside a 0.6 mm thin-roof ceiling pocket (Z=20.4..22.4 mm)
     #   directly 1.2 mm under the Deryun Ø4x2 mm neodymium magnet (Z=23.4..25.4 mm) in Carousel_Wheel!
-    # - 10 mm M3 counterbored slot at X=63..73 mm holds both 18.5 mm (3-pin) and 32 mm (4-pin LM393) boards!
+    # - 2x discrete Ø5.0 mm standoff bosses w/ Ø1.80 mm M2 self-tapping pilot bores (11.1 mm center-to-center across Y,
+    #   9.5 mm along +X from sensor tip; leaves unbroken 0.6 mm smooth top roof under Carousel_Wheel!)
     MAG_X, MAG_Y = CAR_X - 16.0, CAR_Y - 37.0    # (47.5, -167.0) -> R = 40.31 mm (solid 4 mm wheel floor!)
-    HALL_SLOT_X0, HALL_SLOT_X1 = 63.0, 73.0      # 10 mm M3 adjustment slot (~20 mm away from magnet!)
-    HALL_PCB_Z_TOP = 18.0                        # PCB sits Z=16.4..18.0 (component-side DOWN, +9.4 mm above desk!)
+    HALL_M2_X    = MAG_X + 9.5                   # 57.0 mm (9.5 mm from 3144E sensor tip!)
+    HALL_M2_SP   = 11.1                          # 11.1 mm center-to-center across 15.11 mm PCB width (±5.55 mm in Y!)
+    HALL_PCB_Z_TOP = 18.0                        # PCB rests on Z=18.0 bosses (Z=16.4..18.0, +10+ mm clear above desk!)
     # Full-size MG995 lying flat on its side in open rear bay (Y=-55..-25.7, nose points -Y into Station 0!)
     # Ears press flat against rear bulkhead face Y = -55.0; 25T spline centered at (74.5, -68.6, 10.6)!
     MG995_X, MG995_Y_BASE, MG995_Z = 64.15, -25.7, 10.6
@@ -1473,22 +1476,15 @@ def build_v6_assembly(save_path=None):
     housing = housing.fuse(pl_boss)
     housing = housing.cut(Part.makeCylinder(3.9, 10.0, V(CX, DUMP_Y, DECK_Z - 6.0)))  # Ø7.8 mm bore for Ø7.2 plunger
 
-    # 5. HiLetgo 3144E (B01NBE2XIR) Precision Front-Bay Mount:
+    # 5. HiLetgo 3144E (B01NBE2XIR, 15.11 x 19.11 mm) Precision 2x M2 Front-Bay Mount:
     #    - Thin-roof 8.0 x 6.5 mm ceiling sensor pocket at (MAG_X, MAG_Y) up to Z=22.4 (0.6 mm powder-proof roof -> 1.2 mm magnet gap!)
-    #    - Solid 22 x 12 x 3.2 mm M3 mounting boss (Z=18.0..21.2) w/ 10 mm M3 counterbored slot (fits 18.5 mm & 32 mm boards!)
-    hall_boss = Part.makeBox(22.0, 12.0, 3.2, V(HALL_SLOT_X0 - 6.0, MAG_Y - 6.0, HALL_PCB_Z_TOP))
-    housing = housing.fuse(hall_boss)
-    # Cut 8.0 x 6.5 mm thin-roof sensor pocket for black TO-92 3144E IC tip (Z = 20.4..22.4 mm -> 0.6 mm top skin!)
+    #    - 2x discrete Ø5.0 mm standoff bosses (Z=18.0..21.2) spaced 11.1 mm apart @ X = MAG_X + 9.5 mm w/ Ø1.80 x 4.4 mm M2 pilot bores!
+    #      Screws straight up from underneath w/ M2x5 or M2x6 screws (keeps top deck 100% smooth & powder-sealed under wheel!)
     housing = housing.cut(Part.makeBox(8.0, 6.5, 2.0, V(MAG_X - 4.0, MAG_Y - 3.25, 20.4)))
-    # Cut 10 mm M3 through-slot (Ø3.3 mm) + recessed top M3 SHCS counterbore slot (Ø6.2 mm at Z=20.0..23.5 -> head ends Z=22.7 < 23.4!)
-    slot_len = HALL_SLOT_X1 - HALL_SLOT_X0
-    m3_slot = Part.makeBox(slot_len, 3.3, 10.0, V(HALL_SLOT_X0, MAG_Y - 1.65, HALL_PCB_Z_TOP - 2.0)).fuse(
-              Part.makeCylinder(1.65, 10.0, V(HALL_SLOT_X0, MAG_Y, HALL_PCB_Z_TOP - 2.0))).fuse(
-              Part.makeCylinder(1.65, 10.0, V(HALL_SLOT_X1, MAG_Y, HALL_PCB_Z_TOP - 2.0)))
-    cb_slot = Part.makeBox(slot_len, 6.2, 4.0, V(HALL_SLOT_X0, MAG_Y - 3.1, 19.8)).fuse(
-              Part.makeCylinder(3.1, 4.0, V(HALL_SLOT_X0, MAG_Y, 19.8))).fuse(
-              Part.makeCylinder(3.1, 4.0, V(HALL_SLOT_X1, MAG_Y, 19.8)))
-    housing = housing.cut(m3_slot).cut(cb_slot)
+    for dy_m2 in (-0.5 * HALL_M2_SP, +0.5 * HALL_M2_SP):
+        m2_boss = Part.makeCylinder(2.5, 3.2, V(HALL_M2_X, MAG_Y + dy_m2, HALL_PCB_Z_TOP))
+        m2_bore = Part.makeCylinder(0.90, 4.9, V(HALL_M2_X, MAG_Y + dy_m2, HALL_PCB_Z_TOP - 0.5))  # Ø1.80 mm PLA M2 self-tap (Z=18..22.4)
+        housing = housing.fuse(m2_boss).cut(m2_bore)
 
     # 6. Rear-right wire pass-through port (X = 98..110, Z = 7.0..16.0 -> above 6 mm desk skeleton!)
     housing = housing.cut(Part.makeBox(12.0, 22.0, 9.0, V(98.0, -94.0, 7.0)))
@@ -1511,10 +1507,9 @@ def build_v6_assembly(save_path=None):
     m6_mg995 = make_mg995_shape(V(MG995_X, MG995_Y_BASE, MG995_Z), rot_deg=(90, 0, 0))
     add_part(grp_car_fix, "Case_Elevator_MG995", "Motor 6: MG995 High-Torque Elevator Servo (HAT CH1, 4x M3 Bolted)", m6_mg995, COL_SERVO_BLUE)
 
-    # HiLetgo 3144E (B01NBE2XIR) Hall Effect Sensor Module (32x14 mm PCB + LM393 + trimpot + header + 3144E TO-92 IC!)
-    hall_slot_cx = 0.5 * (HALL_SLOT_X0 + HALL_SLOT_X1)
-    hall_pcb, hall_comp = make_hiletgo_3144e_shape(MAG_X, MAG_Y, HALL_PCB_Z_TOP, hall_slot_cx)
-    add_part(grp_car_fix, "Carousel_Hall_Sensor", "HiLetgo 3144E PCB (B01NBE2XIR, M3 Slotted Mount)", hall_pcb, (0.08, 0.36, 0.72))
+    # HiLetgo 3144E (B01NBE2XIR) Hall Effect Sensor Module (exact 15.11 x 19.11 mm PCB w/ 2x M2 holes @ 11.1 mm spacing!)
+    hall_pcb, hall_comp = make_hiletgo_3144e_shape(MAG_X, MAG_Y, HALL_PCB_Z_TOP, m2_x_offset=9.5, m2_y_spacing=HALL_M2_SP)
+    add_part(grp_car_fix, "Carousel_Hall_Sensor", "HiLetgo 3144E PCB (15.11x19.11 mm, 2x M2 @ 11.1 mm)", hall_pcb, (0.08, 0.36, 0.72))
     add_part(grp_car_fix, "Carousel_Hall_IC_And_Pins", "3144E TO-92 Sensor Tip (1.2 mm under Magnet) + LM393/Pins", hall_comp, COL_STEPPER_BLK)
 
     # 06b. Skeletonized 6-Spoke Closed-Bottom Direct-Drive Dual-Caliber Wheels (-50% PLA & Rotational Inertia!)
