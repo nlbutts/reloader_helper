@@ -370,6 +370,83 @@ def make_involute_pinion_x(module_m=1.5, teeth=14, face_w=8.0, hub_w=5.5, hub_r=
     return shp.removeSplitter()
 
 
+def make_involute_pinion_y_mg995(module_m=1.5, teeth=12, face_w=8.0, alpha_deg=20.0, flank_clear=0.10):
+    """True 20° involute spur pinion in XZ plane extruded along -Y (Y = 0..-face_w) for MG995 25T spline!
+    Tooth #0 points straight along -X so rotating +deg around +Y rolls -X teeth straight UP (+Z) in exact
+    1:1 lockstep with a -X-side vertical rack (90° rotation = +14.1 mm vertical lift at 12T m=1.5!).
+    Features Ø6.10 x 3.8 mm 25T spline socket on +Y back face + center Ø3.3 mm M3 screw hole w/ front counterbore.
+    """
+    alpha = math.radians(alpha_deg)
+    r_p = 0.5 * module_m * teeth
+    r_b = r_p * math.cos(alpha)
+    r_a = r_p + 1.0 * module_m
+    r_f = r_p - 1.25 * module_m
+    inv_a = math.tan(alpha) - alpha
+    half_ang_p = (math.pi / (2.0 * teeth)) - (flank_clear / r_p)
+    half_ang_b = half_ang_p + inv_a
+
+    def involute_theta(r):
+        if r <= r_b:
+            return half_ang_b
+        phi = math.acos(min(1.0, r_b / r))
+        return half_ang_b - (math.tan(phi) - phi)
+
+    n_steps = 6
+    r_start = max(r_b, r_f)
+    r_vals = [r_start + (r_a - r_start) * i / float(n_steps) for i in range(n_steps + 1)]
+    pts = []
+    for k in range(teeth):
+        c_ang = math.pi + k * 2.0 * math.pi / float(teeth)   # k=0 points straight along -X!
+        ang_r0 = c_ang - involute_theta(r_start) - 0.03
+        pts.append(V(r_f * math.cos(ang_r0), 0.0, r_f * math.sin(ang_r0)))
+        for r in r_vals:
+            a = c_ang - involute_theta(r)
+            pts.append(V(r * math.cos(a), 0.0, r * math.sin(a)))
+        for r in reversed(r_vals):
+            a = c_ang + involute_theta(r)
+            pts.append(V(r * math.cos(a), 0.0, r * math.sin(a)))
+        ang_l0 = c_ang + involute_theta(r_start) + 0.03
+        pts.append(V(r_f * math.cos(ang_l0), 0.0, r_f * math.sin(ang_l0)))
+    pts.append(pts[0])
+    gear_face = Part.Face(Part.makePolygon(pts))
+    shp = gear_face.extrude(V(0.0, -face_w, 0.0))
+    # MG995 25T spline socket on +Y rear face (Y = -3.8..+0.1) + M3 through-hole + front SHCS counterbore!
+    shp = shp.cut(Part.makeCylinder(3.05, 3.9, V(0, 0.1, 0), V(0, -1, 0)))
+    shp = shp.cut(Part.makeCylinder(1.65, face_w + 2.0, V(0, 1.0, 0), V(0, -1, 0)))
+    shp = shp.cut(Part.makeCylinder(3.0,  2.6, V(0, -face_w + 2.5, 0), V(0, -1, 0)))
+    return shp.removeSplitter()
+
+
+def make_rack_profile_y(y0, face_w, x_pitch, x_back, z_centers, module_m=1.5, alpha_deg=20.0, flank_clear=0.10):
+    """True 20° vertical rack teeth facing +X (tip at x_pitch + m, root at x_pitch - 1.25*m, spine to x_back < x_pitch).
+    Extruded along +Y from y0 .. y0 + face_w. Meshes cleanly with make_involute_pinion_y_mg995!
+    """
+    pitch = math.pi * module_m
+    tan_a = math.tan(math.radians(alpha_deg))
+    add_h = 1.0 * module_m
+    ded_h = 1.25 * module_m
+    half_p = 0.25 * pitch - flank_clear
+    half_tip = max(0.25, half_p - add_h * tan_a)
+    half_root = min(0.48 * pitch, half_p + ded_h * tan_a)
+
+    x_tip  = x_pitch + add_h
+    x_root = x_pitch - ded_h
+    z_bot  = z_centers[0] - 0.5 * pitch
+    z_top  = z_centers[-1] + 0.5 * pitch
+
+    pts = [V(x_back, y0, z_bot), V(x_root, y0, z_bot)]
+    for zc in z_centers:
+        pts.append(V(x_root, y0, zc - half_root))
+        pts.append(V(x_tip,  y0, zc - half_tip))
+        pts.append(V(x_tip,  y0, zc + half_tip))
+        pts.append(V(x_root, y0, zc + half_root))
+    pts.append(V(x_root, y0, z_top))
+    pts.append(V(x_back, y0, z_top))
+    pts.append(pts[0])
+    face = Part.Face(Part.makePolygon(pts))
+    return face.extrude(V(0.0, face_w, 0.0))
+
+
 def make_rack_profile_x(x0, face_w, y_pitch, y_back, z_centers, module_m=1.5, alpha_deg=20.0, flank_clear=0.10):
     """True 20° vertical rack teeth facing -Y (tip at y_pitch - m, root at y_pitch + 1.25*m, spine to y_back).
     Extruded along +X from x0 .. x0 + face_w. Meshes cleanly with make_involute_pinion_x!
@@ -1064,13 +1141,15 @@ def build_v6_assembly(save_path=None):
     add_part(grp_y_fix, "Y_Motor_NEMA17", "Motor 1: Front NEMA 17 Y-Reach (SKR YM, 4x M3 Bolted)", y_n17, COL_STEPPER_BLK)
 
     # -------------------------------------------------------------------------
-    # 04. SIMPLIFIED LOW-PROFILE Y-CARRIAGE + SIDE-BY-SIDE MG995 LIFT & STRAIGHT DIRECT-DRIVE NEMA 14!
-    #     - Raised rail (SHAFT_Z=132, SCS8UU top=143) puts Y_Carriage right at pan level (Z=143..149 mm)!
-    #     - MG995 sits rear-right (X=156..218), Direct-Drive NEMA 14 sits left (X=140..155) going
-    #       STRAIGHT HORIZONTALLY 12 mm into Pan_Fork (ZERO tower, ZERO drop strut, ZERO gears, M3/M4 ONLY!)
+    # 04. DROP-IN MG995 RACK-AND-PINION + CAPTIVE 45° DOVETAIL Y-CARRIAGE & SHORT-LIFT!
+    #     - ALL 8x SCS8UU M4 bolts, 4x T8 nut M3 thru-bolts, 4x MG995 M3 thru-bolts & pinion M3 screw are 100% OPEN!
+    #     - True m=1.5 mm 12T 20° involute pinion (PCD=18 mm, R_p=9 mm) on MG995 25T spline meshes w/ 10T vertical rack
+    #       guided by a 50.5 mm vertical 45° captive dovetail rail (90° servo travel = +14.1 mm rock-solid lift!).
+    #     - Drop-in 4-step assembly: bolt Y_Carriage -> bolt MG995 + pinion -> bolt NEMA 14 -> slide slider straight down!
+    #     - 100% SUPPORT-FREE printing: Y_Carriage flat on +Y rear face; Short_Lift_Block flat on +Y rack face (crisp XY teeth!)
     # -------------------------------------------------------------------------
     grp_y_mov = doc.addObject("App::Part", "Y_Carriage_Group")
-    grp_y_mov.Label = "04a Simplified Low-Profile Y-Carriage (2x SCS8UU + MG995 Short-Lift)"
+    grp_y_mov.Label = "04a Drop-In Y-Carriage (2x SCS8UU + MG995 Rack-and-Pinion + 45° Dovetail)"
     root.addObject(grp_y_mov)
 
     def make_scs8uu_shape(rx, ry, z_ctr):
@@ -1088,96 +1167,130 @@ def build_v6_assembly(save_path=None):
     add_part(grp_y_mov, "SCS8UU_Bearings", "2x SCS8UU Aluminum Linear Blocks (8x M4 Bolted)",
              Part.makeCompound(scs_shapes), COL_ALU_SILVER)
 
-    # Simplified Flat Y_Carriage Sled (Z = 143..149 mm) + Compact Rear-Right MG995 Bulkhead (Z = 149..174 mm)!
-    # MG995 shifted +X to MG3_X=185.0 (ears X=158..212, 25T spline at X=195.35 -> clear of NEMA 14 on left X=140..155!)
-    YC_TOP_Z = SHAFT_Z + 17.0                              # 149.0 mm (6.0 mm flat plate on top of SCS8UU @ 143.0!)
-    MG3_X, MG3_Z = 185.0, YC_TOP_Z + 12.0                  # (185.0, 161.0) -> body Z=151..171 (+5.5 mm above KP08/SK8!)
-    MG3_BULK_Y0, MG3_BULK_Y1 = PICK_Y + 15.0, PICK_Y + 21.0  # 136.0..142.0 (6.0 mm bulkhead, clears Y=133 M4 holes!)
-    MG3_Y_BASE = MG3_BULK_Y1 + 29.3                        # 171.3 mm (ears press flat against Y=142.0!)
+    # Exact MG995 Rack-and-Pinion + 45° Captive Dovetail coordinates (relative to PICK_Y = 115.0):
+    SL_MOD, SL_TEETH = 1.5, 12
+    SL_RP    = 0.5 * SL_MOD * SL_TEETH            # 9.0 mm (90° = +14.14 mm lift!)
+    SL_PITCH = math.pi * SL_MOD                   # 4.71239 mm
+    MG3_X    = 205.0                              # MG995 centered at X=205.0; spline at -X -> X_pinion = 194.65!
+    SL_PIN_X = MG3_X - 10.35                      # 194.65 mm
+    SL_PIN_Z = 177.5                              # Symmetric rack mesh across 0..+14.0 mm lift!
+    MG3_BULK_Y0 = PICK_Y + 32.0                   # 147.0 mm
+    MG3_BULK_Y1 = PICK_Y + 38.0                   # 153.0 mm (SINGLE FLAT BED FACE for 100% support-free print!)
+    MG3_Y_BASE  = MG3_BULK_Y1 + 29.3              # 182.3 mm (ears press flat on +Y face Y=153.0; nose points -Y!)
+    SL_PIN_Y1   = PICK_Y + 28.0                   # 143.0 mm (+Y rear face of 8 mm pinion & Short_Lift_Block!)
+    SL_PIN_Y0   = SL_PIN_Y1 - 8.0                 # 135.0 mm (-Y front face of 8 mm pinion!)
 
-    y_top_plate = Part.makeBox(82.0, 39.0, 6.0, V(136.0, PICK_Y - 23.0, SHAFT_Z + 11.0))   # X=136..218, Y=98..137 (+1.5 mm clear of SK8 @ 138.5!), Z=143..149
-    y_nut_apron = Part.makeBox(26.0, 7.5, 26.0, V(SCREW_X - 13.0, PICK_Y - 23.0, SHAFT_Z - 12.0))
-    # Rear-right MG995 bulkhead (X=156..218, Y=136..142, Z=146..174 -> +1.2 mm above SK8 top @ 144.8, clear of NEMA 14 on left X=140..155!)
-    y_mg_bulk   = Part.makeBox(62.0, 6.0, 28.0, V(156.0, MG3_BULK_Y0, SHAFT_Z + 14.0))
-    # Compact side & front guide walls (only 24 mm tall: Z=149..173, X=160.5..211, flush w/ Y=98 front for flat support-free print!)
-    y_way_l = Part.makeBox(5.5, 38.0, 24.0, V(160.5, PICK_Y - 23.0, YC_TOP_Z))
-    y_way_r = Part.makeBox(5.5, 38.0, 24.0, V(205.5, PICK_Y - 23.0, YC_TOP_Z))
-    y_way_f = Part.makeBox(50.5, 8.5, 24.0, V(160.5, PICK_Y - 23.0, YC_TOP_Z))
-    y_car = y_top_plate.fuse(y_nut_apron).fuse(y_mg_bulk).fuse(y_way_l).fuse(y_way_r).fuse(y_way_f)
+    # 1. Flat SCS8UU sled plate (X=136..218, Y=98..135.5 -> +1.0 mm clear of Rear SK8 @ 136.5, ALL 8 M4 bolts open to sky!)
+    y_top_plate = Part.makeBox(82.0, 37.5, 6.0, V(136.0, PICK_Y - 17.0, SHAFT_Z + 11.0))  # Z = 143.0..149.0
+    # 2. Full-width rear shelf ABOVE Rear SK8/KP08 (Z=146.0..149.5 on left, Z=146.0..152.5 on right -> 100% flat on Y=153 bed!)
+    #    w/ 45° self-supporting underside transition ramp from Y=132.5 (Z=143) -> Y=135.5 (Z=146), strictly ahead of SK8 @ 136.5!
+    y_rear_ext_l = Part.makeBox(99.0, 21.5, 3.5, V(136.0, PICK_Y + 16.5, 146.0))         # X=136..235, Z=146.0..149.5 (full width!)
+    y_rear_ext_r = Part.makeBox(71.0, 21.5, 6.5, V(164.0, PICK_Y + 16.5, 146.0))         # X=164..235, Z=146.0..152.5 (stiff tower base)
+    y_ramp_pts   = [V(136.0, PICK_Y + 17.5, 143.0), V(136.0, PICK_Y + 17.5, 149.0),
+                    V(136.0, PICK_Y + 20.5, 149.0), V(136.0, PICK_Y + 20.5, 146.0), V(136.0, PICK_Y + 17.5, 143.0)]
+    y_rear_ramp  = Part.Face(Part.makePolygon(y_ramp_pts)).extrude(V(82.0, 0, 0))
+    # 3. T8 Nut Apron flush on Y=153.0 rear face (X=166..188 -> +1.0 mm clear inside Rear SK8 towers 165..189, Z=121..149!)
+    y_nut_apron = Part.makeBox(22.0, 7.5, 28.0, V(SCREW_X - 11.0, MG3_BULK_Y1 - 7.5, 121.0))
+    # 4. Rear MG995 Vertical Bulkhead flush on Y=153.0 rear face (X=165..235, Y=147..153, Z=152.5..203.0)
+    y_mg_bulk   = Part.makeBox(70.0, 6.0, 50.5, V(165.0, MG3_BULK_Y0, 152.5))
+    # 5. Integral Vertical 45° Captive Dovetail Guide Rail (X=166.5..175.5, Y=134.5..147.0, Z=152.5..203.0!)
+    #    Extrudes straight UP along -Y from y_mg_bulk (Y=147.0) w/ 45° self-supporting flanks -> 100% support-free!
+    ydv_prof = [
+        V(168.5, MG3_BULK_Y0 + 0.5, 152.5),
+        V(168.5, MG3_BULK_Y0 - 5.5, 152.5),
+        V(166.5, MG3_BULK_Y0 - 7.5, 152.5),
+        V(166.5, MG3_BULK_Y0 - 12.5, 152.5),
+        V(175.5, MG3_BULK_Y0 - 12.5, 152.5),
+        V(175.5, MG3_BULK_Y0 - 7.5, 152.5),
+        V(173.5, MG3_BULK_Y0 - 5.5, 152.5),
+        V(173.5, MG3_BULK_Y0 + 0.5, 152.5),
+        V(168.5, MG3_BULK_Y0 + 0.5, 152.5),
+    ]
+    y_dv_rail = Part.Face(Part.makePolygon(ydv_prof)).extrude(V(0, 0, 50.5))
+    y_car = y_top_plate.fuse(y_rear_ext_l).fuse(y_rear_ext_r).fuse(y_rear_ramp).fuse(y_nut_apron).fuse(y_mg_bulk).fuse(y_dv_rail)
 
-    # Cut 8x REAL M4 SCS8UU through-holes (Ø4.4 mm) + top Ø8.0 mm clearance channels (18 x 24 mm exact pattern!)
+    # Cut 8x REAL M4 SCS8UU through-holes (Ø4.4 mm, 100% open to sky!)
     for rx in (ROD_XL, ROD_XR):
         for sx_m4 in (-9.0, +9.0):
             for sy_m4 in (-12.0, +12.0):
-                y_car = y_car.cut(Part.makeCylinder(2.2, 12.0, V(rx + sx_m4, PICK_Y + sy_m4, SHAFT_Z + 9.0)))
-                y_car = y_car.cut(Part.makeCylinder(4.0, 28.0, V(rx + sx_m4, PICK_Y + sy_m4, SHAFT_Z + 14.5)))
+                y_car = y_car.cut(Part.makeCylinder(2.2, 14.0, V(rx + sx_m4, PICK_Y + sy_m4, SHAFT_Z + 9.0)))
     # Cut T8 brass nut barrel bore (Ø10.6 mm) + 4x M3 FULL THROUGH-HOLES (Ø3.4 mm @ Ø16 mm BCD, ±45° -> M3 bolts + nuts!)
-    y_car = y_car.cut(Part.makeCylinder(5.3, 16.0, V(SCREW_X, PICK_Y - 26.0, SHAFT_Z), V(0, 1, 0)))
+    y_car = y_car.cut(Part.makeCylinder(5.3, 14.0, V(SCREW_X, MG3_BULK_Y1 - 10.0, SHAFT_Z), V(0, 1, 0)))
     for ang_n in (45.0, 135.0, 225.0, 315.0):
         nx = SCREW_X + 8.0 * math.cos(math.radians(ang_n))
         nz = SHAFT_Z + 8.0 * math.sin(math.radians(ang_n))
-        y_car = y_car.cut(Part.makeCylinder(1.7, 14.0, V(nx, PICK_Y - 26.0, nz), V(0, 1, 0)))
+        y_car = y_car.cut(Part.makeCylinder(1.7, 14.0, V(nx, MG3_BULK_Y1 - 10.0, nz), V(0, 1, 0)))
     # Cut MG995 pass-through window (41.4 x 20.6 mm) + 4x M3 FULL THROUGH-HOLES (Ø3.4 mm @ 49.5x10 mm -> M3 bolts + nuts!)
-    y_car = y_car.cut(Part.makeBox(41.4, 10.0, 20.6, V(MG3_X - 20.7, MG3_BULK_Y0 - 2.0, MG3_Z - 10.3)))
+    y_car = y_car.cut(Part.makeBox(41.4, 12.0, 20.6, V(MG3_X - 20.7, MG3_BULK_Y0 - 3.0, SL_PIN_Z - 10.3)))
     for dx_srv in (-24.75, +24.75):
         for dz_srv in (-5.0, +5.0):
-            y_car = y_car.cut(Part.makeCylinder(1.7, 14.0, V(MG3_X + dx_srv, MG3_BULK_Y0 - 4.0, MG3_Z + dz_srv), V(0, 1, 0)))
-    # Relief clearance in right guide rail for MG995 nose (Y=133..136)
-    y_car = y_car.cut(Part.makeBox(44.0, 6.0, 22.0, V(MG3_X - 22.0, MG3_BULK_Y0 - 3.5, MG3_Z - 11.0)))
-    add_part(grp_y_mov, "Y_Carriage", "Simplified Low-Profile Y-Carriage (M3/M4 Only, MG995 Bulkhead)",
+            y_car = y_car.cut(Part.makeCylinder(1.7, 14.0, V(MG3_X + dx_srv, MG3_BULK_Y0 - 4.0, SL_PIN_Z + dz_srv), V(0, 1, 0)))
+    add_part(grp_y_mov, "Y_Carriage", "Drop-In Y-Carriage (8x Open M4 SCS8UU, MG995 Bulkhead, 45° Dovetail)",
              y_car.removeSplitter(), COL_PRINT_ORG)
 
-    t8_flange = Part.makeCylinder(11.0, 3.5, V(SCREW_X, PICK_Y - 26.5, SHAFT_Z), V(0, 1, 0))
-    t8_body   = Part.makeCylinder(5.1, 11.5, V(SCREW_X, PICK_Y - 26.5, SHAFT_Z), V(0, 1, 0))
-    t8_nut    = t8_flange.fuse(t8_body).cut(Part.makeCylinder(4.0, 16.0, V(SCREW_X, PICK_Y - 28.0, SHAFT_Z), V(0, 1, 0)))
+    # T8 Brass Nut bolted flush to front (-Y) face of y_nut_apron (Y=142.0..145.5 flange, barrel through to Y=153.5 -> clear of KP08 @ 155!)
+    t8_flange = Part.makeCylinder(11.0, 3.5, V(SCREW_X, MG3_BULK_Y1 - 11.0, SHAFT_Z), V(0, 1, 0))
+    t8_body   = Part.makeCylinder(5.1, 11.5, V(SCREW_X, MG3_BULK_Y1 - 11.0, SHAFT_Z), V(0, 1, 0))
+    t8_nut    = t8_flange.fuse(t8_body).cut(Part.makeCylinder(4.0, 16.0, V(SCREW_X, MG3_BULK_Y1 - 12.5, SHAFT_Z), V(0, 1, 0)))
     for ang_n in (45.0, 135.0, 225.0, 315.0):
         nx = SCREW_X + 8.0 * math.cos(math.radians(ang_n))
         nz = SHAFT_Z + 8.0 * math.sin(math.radians(ang_n))
-        t8_nut = t8_nut.cut(Part.makeCylinder(1.75, 6.0, V(nx, PICK_Y - 27.5, nz), V(0, 1, 0)))
-    add_part(grp_y_mov, "T8_Brass_Nut", "Brass T8 Flanged Leadscrew Nut (4x M3 Bolted)", t8_nut, COL_BRASS_NUT)
+        t8_nut = t8_nut.cut(Part.makeCylinder(1.75, 6.0, V(nx, MG3_BULK_Y1 - 12.0, nz), V(0, 1, 0)))
+    add_part(grp_y_mov, "T8_Brass_Nut", "Brass T8 Flanged Leadscrew Nut (4x M3 Thru-Bolted)", t8_nut, COL_BRASS_NUT)
 
-    # Motor 3: Full-Size MG995 Short-Lift Servo (4x M3 bolted into Y_Carriage heat-set inserts!)
-    m3_mg995 = make_mg995_shape(V(MG3_X, MG3_Y_BASE, MG3_Z), rot_deg=(90, 0, 0))
-    add_part(grp_y_mov, "Short_Lift_MG995", "Motor 3: MG995 High-Torque Short-Lift Servo (HAT CH0, 4x M3)", m3_mg995, COL_SERVO_BLUE)
+    # Motor 3: Full-Size MG995 Short-Lift Servo (rot=(-90,0,180) -> nose points -Y, spline on -X @ X=194.65, Z=177.5!)
+    m3_mg995 = make_mg995_shape(V(MG3_X, MG3_Y_BASE, SL_PIN_Z), rot_deg=(-90, 0, 180))
+    add_part(grp_y_mov, "Short_Lift_MG995", "Motor 3: MG995 Rack-and-Pinion Short-Lift Servo (HAT CH0, 4x M3)", m3_mg995, COL_SERVO_BLUE)
 
-    # Real 3D 7.0 mm MG995 25T Scotch-Yoke Lift Cam (Ø4.0 mm pin -> 0..+14 mm programmable vertical lift!)
-    # At scale pickup: lift +5.5 mm (clears platen AND dispense tube); at dump: lift +14.0 mm (clears funnel 0..170°!)
-    lcam_r = 7.0
-    lc_hub = Part.makeCylinder(5.5, 4.0, V(0, 0, 0), V(0, -1, 0))
-    lc_tip = Part.makeCylinder(3.2, 4.0, V(lcam_r, 0, 0), V(0, -1, 0))
-    lc_web = Part.makeBox(lcam_r, 4.0, 6.4, V(0, -4.0, -3.2))
-    lc_pin = Part.makeCylinder(2.0, 5.5, V(lcam_r, -4.0, 0), V(0, -1, 0))
-    lc_shp = lc_hub.fuse(lc_tip).fuse(lc_web).fuse(lc_pin).removeSplitter()
-    lc_shp = lc_shp.cut(Part.makeCylinder(3.05, 2.75, V(0, 0.05, 0), V(0, -1, 0)))   # Ø6.1 mm 25T spline socket
-    lc_shp = lc_shp.cut(Part.makeCylinder(1.65, 6.0, V(0, 1.0, 0), V(0, -1, 0)))      # M3 spline retaining screw hole
-    add_part(grp_y_mov, "Short_Lift_Cam", "MG995 25T 7.0 mm Scotch-Yoke Lift Cam (Ø4.0 Pin, +14 mm)", lc_shp, COL_PRINT_BLUE)
+    # Real 3D m=1.5 mm 12T 20° Involute Pinion (PCD=18.0 mm, R_p=9.0 mm, 25T spline + front M3 screw!)
+    sl_pin_local = make_involute_pinion_y_mg995(module_m=SL_MOD, teeth=SL_TEETH, face_w=8.0, alpha_deg=20.0, flank_clear=0.10)
+    sl_pin_obj = add_part(grp_y_mov, "Short_Lift_Pinion", "True 20° Involute MG995 Pinion (12T m=1.5, 25T Spline + M3)",
+                          sl_pin_local, COL_PRINT_BLUE)
+    sl_pin_obj.Placement = App.Placement(V(SL_PIN_X, SL_PIN_Y1, SL_PIN_Z), App.Rotation())
 
-    # 04b. Ultra-Compact Short-Lift Slider + Side-Mounted Direct-Drive NEMA 14 (ONLY 36 mm tall — ZERO tower!)
+    # 04b. Drop-In Short-Lift Slider (Captive 45° Dovetail Shoe + 10T Vertical Rack + Direct-Drive NEMA 14 Flange!)
+    #      Prints 100% FLAT & SUPPORT-FREE on its Y = 143.0 rear face (razor-sharp XY-plane involute rack teeth!)
     grp_lift = doc.addObject("App::Part", "Short_Lift_Moving")
-    grp_lift.Label = "04b Compact Short-Lift Slider & Straight Direct-Drive NEMA 14"
+    grp_lift.Label = "04b Drop-In Rack-and-Pinion Short-Lift Slider & Straight Direct-Drive NEMA 14"
     grp_y_mov.addObject(grp_lift)
 
     PIV_Z = P["Fork_Pivot_Z"]   # 168.0 mm (DEAD STRAIGHT HORIZONTAL into Pan_Fork!)
-    N14_FACE_X = 140.0          # NEMA 14 sits cleanly left of Y_Carriage walls (body X=140..154.95, shaft X=125..140!)
-    # Compact box slider inside Y_Carriage ways (X=166.3..205.2, Y=106.8..126.0, Z=149.8..176.0)
-    # Scotch-yoke pin at z_lift=0 sits at Z=161.0-7.0=154.0 mm, X=195.35 (swings -X to 188.35 mm -> slot X=184.5..199.0)!
-    sl_yoke   = Part.makeBox(38.9, 5.5, 37.5, V(166.3, PICK_Y - 0.5, 149.8))          # Y = 120.5..126.0, Z = 149.8..187.3
-    sl_side_l = Part.makeBox(6.0, 19.2, 37.5, V(166.3, PICK_Y - 14.2, 149.8))         # Left guide rail up to top bridge
-    sl_side_r = Part.makeBox(6.0, 19.2, 37.5, V(199.2, PICK_Y - 14.2, 149.8))         # Right guide rail up to top bridge
-    # Slim top bridge sitting cleanly ABOVE NEMA 14 body (NEMA14 top = 186.0 -> bridge Z = 186.8..193.5!)
-    sl_bridge = Part.makeBox(69.7, 19.2, 6.7, V(N14_FACE_X - 4.5, PICK_Y - 14.2, 186.8))
-    # Vertical Direct-Drive NEMA 14 flange (4.5 mm thick @ X=135.5..140.0, Y=PICK_Y±28, Z=150..193.5 -> clear of Y_Car @ X>=156!)
-    sl_n14_fl = Part.makeBox(4.5, 56.0, 43.5, V(N14_FACE_X - 4.5, PICK_Y - 28.0, 150.0))
-    sl_blk = sl_yoke.fuse(sl_side_l).fuse(sl_side_r).fuse(sl_bridge).fuse(sl_n14_fl)
-    # Cut REAL 15.0 x 4.4 mm horizontal Scotch-yoke slot for MG995 7.0 mm cam Ø4.0 pin (Z=151.8..156.2, X=184.5..199.5)!
-    # Note: Lift_Cam swings through -X half-circle (X = 195.35 -> 188.35 mm) so it stays neatly inside sl_yoke!
-    sl_blk = sl_blk.cut(Part.makeBox(15.0, 8.0, 4.4, V(184.5, PICK_Y - 1.5, 151.8)))
+    N14_FACE_X = 140.0          # NEMA 14 sits cleanly left of Y_Carriage (body X=140..154.95, shaft X=125..140!)
+
+    # 1. Real 10-tooth vertical rack (m=1.5 mm, Y=135..143, X_pitch=185.40 [+0.25 backlash], Z=153.94..201.06 -> meshes 0..+14 mm!)
+    sl_rack_x_pitch = SL_PIN_X - SL_RP - 0.25      # 185.40 mm
+    sl_rack_z_list  = [SL_PIN_Z + (k - 4.5) * SL_PITCH for k in range(10)]
+    sl_rack = make_rack_profile_y(y0=SL_PIN_Y0, face_w=8.0, x_pitch=sl_rack_x_pitch, x_back=178.0,
+                                  z_centers=sl_rack_z_list, module_m=SL_MOD, alpha_deg=20.0, flank_clear=0.10)
+    # 2. Captive 45° dovetail shoe wrapping y_dv_rail w/ 0.30 mm uniform clearance on every face (Z=153.9..201.1, 47.2 mm bearing!)
+    sh_z0, sh_h = 153.9, 47.2
+    sh_outer = Part.makeBox(16.0, 11.5, sh_h, V(163.0, SL_PIN_Y1 - 11.5, sh_z0))   # X=163..179, Y=131.5..143.0
+    sh_dv_cut = [
+        V(168.2, MG3_BULK_Y0 + 1.0, sh_z0 - 1.0),
+        V(168.2, MG3_BULK_Y0 - 5.2, sh_z0 - 1.0),
+        V(166.2, MG3_BULK_Y0 - 7.2, sh_z0 - 1.0),
+        V(166.2, MG3_BULK_Y0 - 12.8, sh_z0 - 1.0),
+        V(175.8, MG3_BULK_Y0 - 12.8, sh_z0 - 1.0),
+        V(175.8, MG3_BULK_Y0 - 7.2, sh_z0 - 1.0),
+        V(173.8, MG3_BULK_Y0 - 5.2, sh_z0 - 1.0),
+        V(173.8, MG3_BULK_Y0 + 1.0, sh_z0 - 1.0),
+        V(168.2, MG3_BULK_Y0 + 1.0, sh_z0 - 1.0),
+    ]
+    dv_pocket_tool = Part.Face(Part.makePolygon(sh_dv_cut)).extrude(V(0, 0, sh_h + 2.0))
+    # 3. Rigid Top Bridge ABOVE NEMA 14 body (Z=187.0..195.0, Y=131.5..143.0 flush on bed!) + 45° inner gusset (X=156..163)
+    sl_bridge = Part.makeBox(30.5, 11.5, 8.0, V(N14_FACE_X - 4.5, SL_PIN_Y1 - 11.5, 187.0))  # X=135.5..166.0 -> joins sl_shoe cleanly!
+    sl_gus_pts = [V(156.0, SL_PIN_Y1 - 11.5, 187.0), V(163.5, SL_PIN_Y1 - 11.5, 187.0),
+                  V(163.5, SL_PIN_Y1 - 11.5, 179.5), V(156.0, SL_PIN_Y1 - 11.5, 187.0)]
+    sl_gus = Part.Face(Part.makePolygon(sl_gus_pts)).extrude(V(0, 11.5, 0))
+    # 4. Vertical Direct-Drive NEMA 14 flange (4.5 mm thick @ X=135.5..140.0, Y=87.0..143.0 FLUSH ON BED, Z=151.0..195.0 -> +1.5 mm clear!)
+    sl_n14_fl = Part.makeBox(4.5, 56.0, 44.0, V(N14_FACE_X - 4.5, PICK_Y - 28.0, 151.0))
+    sl_blk = sl_rack.fuse(sh_outer).fuse(sl_bridge).fuse(sl_gus).fuse(sl_n14_fl).cut(dv_pocket_tool)
     # Cut NEMA 14 center Ø23.0 mm pilot bore + 2x REAL counterbored M3 holes @ exact 43.84 mm spacing (Y = PICK_Y ± 21.92)!
     sl_blk = sl_blk.cut(Part.makeCylinder(11.5, 10.0, V(N14_FACE_X - 7.0, PICK_Y, PIV_Z), V(1, 0, 0)))
     for dy_14 in (-21.92, +21.92):
         sl_blk = sl_blk.cut(Part.makeCylinder(1.7, 10.0, V(N14_FACE_X - 7.0, PICK_Y + dy_14, PIV_Z), V(1, 0, 0)))
         sl_blk = sl_blk.cut(Part.makeCylinder(3.1, 3.0,  V(N14_FACE_X - 5.2, PICK_Y + dy_14, PIV_Z), V(1, 0, 0)))
-    add_part(grp_lift, "Short_Lift_Block", "Compact Short-Lift Slider + Straight Direct-Drive NEMA 14 Flange",
+    add_part(grp_lift, "Short_Lift_Block", "Drop-In Rack-and-Pinion Lift Slider + Direct-Drive NEMA 14 Flange",
              sl_blk.removeSplitter(), COL_PRINT_ORG)
 
     # Motor 4: YEJMKJ 0.9 deg NEMA 14 Round Pancake — 1:1 DIRECT DRIVE right beside the pan (X=140..154.95)!
@@ -1763,13 +1876,11 @@ def apply_v6_state(doc, cov_z=0.0, y_off=-187.0, z_lift=0.0, dump_deg=0.0,
 
     y_mov.Placement = App.Placement(V(0, y_off, 0), App.Rotation())
     lift_mov.Placement = App.Placement(V(0, 0, z_lift), App.Rotation())
-    lift_cam = doc.getObject("Short_Lift_Cam")
-    if lift_cam:
-        lcam_c = V(195.35, P["Pick_Center_Y"] + 10.0, 161.0)  # MG995 25T spline (X=195.35, Z=161.0), swings through -X half-circle!
-        ls_val = max(-1.0, min(1.0, (z_lift - 7.0) / 7.0))
-        lphi_deg = math.degrees(math.asin(ls_val))
-        # Swing through -X half-circle (180° - lphi_deg around -Y => -(180 - lphi_deg) around +Y)
-        lift_cam.Placement = App.Placement(lcam_c, App.Rotation(V(0, 1, 0), -(180.0 - lphi_deg)))
+    lift_pin = doc.getObject("Short_Lift_Pinion")
+    if lift_pin:
+        # 12T m=1.5 involute pinion (R_p = 9.0 mm) at (194.65, PICK_Y+28.0, 177.5); +deg around +Y rolls -X rack UP!
+        lpin_c = V(194.65, P["Pick_Center_Y"] + 28.0, 177.5)
+        lift_pin.Placement = App.Placement(lpin_c, App.Rotation(V(0, 1, 0), +math.degrees(z_lift / 9.0)))
     pivot = V(P["Center_X"], P["Pick_Center_Y"], P["Fork_Pivot_Z"])
     # Positive +dump_deg tilts pan forward toward -Y (into closed front crossbar & thumb-tab capture slot!)
     R_fork = App.Rotation(V(1, 0, 0), +dump_deg)

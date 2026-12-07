@@ -92,13 +92,13 @@ def export_all_v6_stls(doc=None, out_dir=None):
         ("08_Cover_Lifter_Column.stl",                   reorigin_flat(raw("Cover_Lifter_Column"), V(0, 1, 0), -90.0)),
         ("09_Cover_Lift_Pinion_14T.stl",                 reorigin_flat(raw_local("Cover_Lift_Pinion"), V(0, 1, 0), -90.0)),
         ("10_Cover_VHB_Carriage.stl",                    reorigin_flat(raw("Cover_VHB_Carriage"), V(0, 1, 0), -90.0)),
-        # 4. Y-Reach & Moving Dump Carriage (Front Wide-Ear NEMA 17 Bracket laid flat on -Y face -> 100% support-free!)
+        # 4. Y-Reach & Moving Dump Carriage (Front Wide-Ear NEMA 17 Bracket + Drop-In MG995 Rack-and-Pinion Short-Lift!)
         ("11_Y_NEMA17_Bracket.stl",                      reorigin_flat(raw("Y_NEMA17_Bracket"), V(1, 0, 0), -90.0)),
-        ("12_Y_Carriage.stl",                            reorigin_flat(raw("Y_Carriage"), V(1, 0, 0), 90.0)),
-        ("13_Short_Lift_Block.stl",                      reorigin_flat(raw("Short_Lift_Block"), V(1, 0, 0), 180.0)),
+        ("12_Y_Carriage.stl",                            reorigin_flat(raw("Y_Carriage"), V(1, 0, 0), -90.0)),
+        ("13_Short_Lift_Block.stl",                      reorigin_flat(raw("Short_Lift_Block"), V(1, 0, 0), -90.0)),
         ("14_Pan_Fork_Top_Retainer.stl",                 reorigin_flat(raw("Pan_Fork_Top_Retainer"))),
         ("15_Pan_Fork_DirectDrive.stl",                  reorigin_flat(raw("Pan_Fork"))),
-        ("16_Lift_Cam_70_MG995.stl",                     reorigin_flat(raw_local("Short_Lift_Cam"), V(1, 0, 0), -90.0)),
+        ("16_Lift_Pinion_12T_MG995.stl",                 reorigin_flat(raw_local("Short_Lift_Pinion"), V(1, 0, 0), -90.0)),
         # 5. Quick-Lift Cradle Arm for Real Lyman Machined Aluminum Funnel!
         ("17_Lyman_Funnel_Cradle_Arm.stl",               reorigin_flat(raw("Funnel_Cradle_Arm"))),
         # 6. Desk-Level Direct-Drive Dual-Caliber Carousel (ZERO GEARS! Real Bolt Holes!)
