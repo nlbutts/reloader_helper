@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reloader V6 — Commissioning & Diagnostics</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel2: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #388bfd;
+    --accent-hover: #58a6ff;
+    --green: #2ea043;
+    --green-bg: rgba(46, 160, 67, 0.16);
+    --red: #f85149;
+    --red-bg: rgba(248, 81, 73, 0.16);
+    --amber: #d29922;
+    --amber-bg: rgba(210, 153, 34, 0.18);
+    --cyan: #39c5cf;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(13, 17, 23, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand h1 {
+    font-size: 1.08rem;
+    margin: 0;
+    letter-spacing: 0.3px;
+  }
+  .pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+  }
+  .pill.ok { border-color: var(--green); background: var(--green-bg); color: #7ee787; }
+  .pill.warn { border-color: var(--amber); background: var(--amber-bg); color: #f2cc60; }
+  .pill.err { border-color: var(--red); background: var(--red-bg); color: #ffa198; }
+  .pill.blue { border-color: var(--accent); background: rgba(56,139,253,0.18); color: #79c0ff; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: currentColor;
+    display: inline-block;
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 7px;
+    transition: background 0.12s, border-color 0.12s, transform 0.05s;
+  }
+  button:hover { background: #262e3a; border-color: #484f58; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+  .btn-primary:hover { background: #388bfd; }
+  .btn-green { background: #238636; border-color: #2ea043; color: #fff; }
+  .btn-green:hover { background: #2ea043; }
+  .btn-danger { background: #b62324; border-color: #f85149; color: #fff; }
+  .btn-danger:hover { background: #da3633; }
+  .btn-amber { background: #9e6a03; border-color: #d29922; color: #fff; }
+  .btn-amber:hover { background: #bb8009; }
+  .btn-sm { padding: 4px 8px; font-size: 0.76rem; }
+  .btn-chip {
+    padding: 3px 8px;
+    font-size: 0.74rem;
+    background: #12171e;
+    border-color: #2b323b;
+    color: var(--muted);
+  }
+  .btn-chip:hover { color: var(--text); border-color: var(--accent); }
+  .btn-chip.active { background: rgba(56,139,253,0.2); border-color: var(--accent); color: #79c0ff; }
+
+  main {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .section-title {
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 10px 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .card-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    border-bottom: 1px solid #242a32;
+    padding-bottom: 9px;
+  }
+  .card-title { font-weight: 700; font-size: 0.98rem; }
+  .card-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .jog-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .jog-btn {
+    padding: 11px 12px;
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 78px;
+  }
+  .field label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  input[type="number"], input[type="text"], select {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 0.86rem;
+    width: 100%;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .pos-box {
+    background: #0d1117;
+    border: 1px solid #262c36;
+    border-radius: 7px;
+    padding: 7px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+  }
+  .pos-val { color: var(--cyan); font-weight: 700; font-size: 0.95rem; }
+
+  .tmc-strip {
+    background: #10151c;
+    border: 1px solid #252c36;
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 0.76rem;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .warn-banner {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber);
+    color: #f2cc60;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .err-banner {
+    background: var(--red-bg);
+    border: 1px solid var(--red);
+    color: #ffa198;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+  pre.dump-out {
+    margin: 4px 0 0 0;
+    background: #090c10;
+    border: 1px solid #252c36;
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 0.72rem;
+    max-height: 170px;
+    overflow: auto;
+    color: #b1bac4;
+    display: none;
+  }
+  pre.dump-out.open { display: block; }
+
+  .lamp-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #0d1117;
+    border: 1px solid #262c36;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .lamp-big {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+  .lamp-on { background: var(--green-bg); border: 1px solid var(--green); color: #7ee787; box-shadow: 0 0 12px rgba(46,160,67,0.35); }
+  .lamp-blue { background: rgba(56,139,253,0.22); border: 1px solid var(--accent); color: #79c0ff; box-shadow: 0 0 12px rgba(56,139,253,0.4); }
+  .lamp-off { background: #161b22; border: 1px solid #30363d; color: var(--muted); }
+
+  .kv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .kv {
+    background: #0d1117;
+    border: 1px solid #242a32;
+    border-radius: 7px;
+    padding: 7px 9px;
+  }
+  .kv-k { font-size: 0.71rem; color: var(--muted); text-transform: uppercase; }
+  .kv-v { font-size: 0.92rem; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+
+  .core-bars {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .bar-wrap {
+    background: #0d1117;
+    border: 1px solid #262c36;
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 0.72rem;
+  }
+  .bar-track {
+    height: 6px;
+    background: #21262d;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.25s;
+  }
+
+  #console-log {
+    background: #090c10;
+    border: 1px solid #252c36;
+    border-radius: 7px;
+    padding: 10px;
+    height: 180px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    white-space: pre-wrap;
+    color: #c9d1d9;
+  }
+  .toast {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    background: #1c2430;
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; }
+  .toast.err { border-color: var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Reloader V6 Commissioning</h1>
+    <div class="pills">
+      <span id="hdr-klipper" class="pill"><span class="dot"></span>Klipper: ...</span>
+      <span id="hdr-pca" class="pill"><span class="dot"></span>PCA9685: ...</span>
+      <span id="hdr-hall" class="pill"><span class="dot"></span>Hall: ...</span>
+      <span id="hdr-btn" class="pill"><span class="dot"></span>Button: ...</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn-amber btn-sm" onclick="klipperRestart(true)">Firmware Restart</button>
+    <button class="btn-danger" onclick="emergencyStop()">DISABLE ALL</button>
+  </div>
+</header>
+
+<main>
+  <div id="global-err" class="err-banner" style="display:none"></div>
+
+  <!-- 1. STEPPER MOTORS -->
+  <section>
+    <div class="section-title">
+      <span>Stepper Motors — BTT SKR Mini E3 V3.0 (TMC2209 UART)</span>
+      <span style="font-weight:400;text-transform:none">Tip: Power OFF 12V before unplugging any stepper cable</span>
+    </div>
+    <div class="grid-2" id="stepper-grid">
+      {% for name, s in steppers.items() %}
+      <div class="card" id="card-stepper-{{ name }}">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">{{ s.label }}</div>
+            <div class="card-sub">{{ s.port }} &middot; {{ s.motor }} &middot; {{ s.full_steps_per_rev }} steps/rev</div>
+          </div>
+          <span id="st-badge-{{ name }}" class="pill">IDLE</span>
+        </div>
+
+        <div class="pos-box">
+          <span>Tracked Pos: <span class="pos-val" id="st-pos-{{ name }}">0.0 {{ s.native_unit }}</span></span>
+          <span style="color:var(--muted)" id="st-steps-{{ name }}">0 steps</span>
+        </div>
+
+        <div class="row">
+          <div class="field" style="max-width:115px">
+            <label>Unit</label>
+            <select id="st-unit-{{ name }}" onchange="renderStepperPresets('{{ name }}')">
+              <option value="steps">Full Steps</option>
+              <option value="native" selected>{{ 'Degrees (°)' if s.native_unit == 'deg' else 'Millimeters (mm)' }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Amount</label>
+            <input type="number" id="st-amt-{{ name }}" value="{{ s.presets_native[2] }}" step="any" min="0.01">
+          </div>
+          <div class="field">
+            <label>Speed ({{ s.native_unit }}/s)</label>
+            <input type="number" id="st-spd-{{ name }}" value="{{ s.default_speed }}" step="any" min="0.5">
+          </div>
+        </div>
+
+        <div class="row" id="st-presets-{{ name }}"></div>
+
+        <div class="jog-row">
+          <button class="jog-btn btn-primary" onclick="moveStepper('{{ name }}', -1)">&#9664; Reverse (-)</button>
+          <button class="jog-btn btn-primary" onclick="moveStepper('{{ name }}', +1)">Forward (+) &#9654;</button>
+        </div>
+
+        <div class="row-between">
+          <div class="row">
+            <button class="btn-sm btn-green" onclick="enableStepper('{{ name }}', true)">Enable</button>
+            <button class="btn-sm" onclick="enableStepper('{{ name }}', false)">Disable</button>
+            {% if s.has_endstop %}
+            <button class="btn-sm btn-amber" onclick="homeStepper('{{ name }}')">Home</button>
+            {% endif %}
+            <button class="btn-sm" onclick="zeroStepper('{{ name }}')">Zero</button>
+          </div>
+          <div class="row">
+            <input type="number" id="st-cur-{{ name }}" value="{{ '0.40' if s.max_current <= 0.5 else '0.65' }}" step="0.05" min="0.10" max="{{ s.max_current }}" style="width:66px;padding:4px 6px;font-size:0.78rem" title="Run current (A)">
+            <button class="btn-sm" onclick="setCurrent('{{ name }}')">Set A</button>
+            <button class="btn-sm" onclick="dumpTmc('{{ name }}')">Dump TMC</button>
+          </div>
+        </div>
+
+        <div class="tmc-strip">
+          <div class="row-between">
+            <span>TMC2209: <strong id="st-cur-live-{{ name }}">—</strong></span>
+            <span id="st-drv-live-{{ name }}" style="color:var(--muted)">—</span>
+          </div>
+          <div id="st-warn-{{ name }}" class="warn-banner" style="display:none"></div>
+          <pre id="st-dump-{{ name }}" class="dump-out"></pre>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 2. PCA9685 SERVOS -->
+  <section>
+    <div class="section-title">
+      <span>Servos — Waveshare 16-Ch PCA9685 HAT (I2C 0x40, 50 Hz)</span>
+      <span id="pca-meta" style="font-weight:400;text-transform:none">Checking HAT...</span>
+    </div>
+    <div class="grid-2">
+      {% for ch, sv in servos.items() %}
+      <div class="card" id="card-servo-{{ ch }}">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">{{ sv.label }}</div>
+            <div class="card-sub">{{ sv.port }} &middot; {{ sv.model }} ({{ sv.min_us }}–{{ sv.max_us }} &micro;s)</div>
+          </div>
+          <span id="sv-badge-{{ ch }}" class="pill">OFF</span>
+        </div>
+
+        <div class="pos-box">
+          <span>Angle: <span class="pos-val" id="sv-ang-{{ ch }}">90.0&deg;</span></span>
+          <span style="color:var(--muted)" id="sv-us-{{ ch }}">1500 &micro;s</span>
+        </div>
+
+        <div class="row">
+          <div class="field" style="max-width:110px">
+            <label>Step Unit</label>
+            <select id="sv-unit-{{ ch }}" onchange="renderServoPresets({{ ch }})">
+              <option value="deg" selected>Degrees (&deg;)</option>
+              <option value="us">Pulse (&micro;s)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Step Size</label>
+            <input type="number" id="sv-step-{{ ch }}" value="10" step="1" min="1">
+          </div>
+        </div>
+
+        <div class="row" id="sv-presets-{{ ch }}"></div>
+
+        <div class="jog-row">
+          <button class="jog-btn btn-primary" onclick="stepServo({{ ch }}, -1)">&#9664; -Step</button>
+          <button class="jog-btn btn-primary" onclick="stepServo({{ ch }}, +1)">+Step &#9654;</button>
+        </div>
+
+        <div class="row">
+          <input type="range" id="sv-slider-{{ ch }}" min="0" max="180" step="1" value="90"
+                 oninput="document.getElementById('sv-ang-{{ ch }}').textContent = this.value + '°'"
+                 onchange="setServoAngle({{ ch }}, this.value)">
+        </div>
+
+        <div class="row-between">
+          <div class="row">
+            <button class="btn-sm" onclick="setServoAngle({{ ch }}, 0)">0&deg;</button>
+            <button class="btn-sm" onclick="setServoAngle({{ ch }}, 90)">Center 90&deg;</button>
+            <button class="btn-sm" onclick="setServoAngle({{ ch }}, 180)">180&deg;</button>
+          </div>
+          <button class="btn-sm btn-amber" onclick="servoOff({{ ch }})">Release (PWM Off)</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 3. FRONT-PANEL I/O & SENSORS -->
+  <section>
+    <div class="section-title">Front-Panel I/O, Hall Sensor &amp; 12V Button LED</div>
+    <div class="grid-3">
+      <!-- Hall Sensor & Endstops -->
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">Hall-Effect &amp; Endstops</div>
+            <div class="card-sub">3144E on X-STOP (PC0) &middot; Y-STOP (PC1) &middot; Z-STOP (PC2)</div>
+          </div>
+          <button class="btn-sm" onclick="refreshEndstops()">Refresh</button>
+        </div>
+        <div class="lamp-box">
+          <div>
+            <div style="font-weight:700">Carousel Hall (X-STOP / PC0)</div>
+            <div style="font-size:0.74rem;color:var(--muted)" id="hall-age">Polling...</div>
+          </div>
+          <span id="lamp-hall" class="lamp-big lamp-off">UNKNOWN</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv">
+            <div class="kv-k">Y-STOP (PC1)</div>
+            <div class="kv-v" id="end-y">—</div>
+          </div>
+          <div class="kv">
+            <div class="kv-k">Z-STOP (PC2)</div>
+            <div class="kv-v" id="end-z">—</div>
+          </div>
+        </div>
+        <label class="row" style="font-size:0.8rem;color:var(--muted);cursor:pointer">
+          <input type="checkbox" id="chk-autopoll" checked onchange="toggleAutoPoll(this.checked)">
+          Auto-poll endstops live (~2 Hz while idle)
+        </label>
+      </div>
+
+      <!-- Push Button -->
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">Push Button State</div>
+            <div class="card-sub">Wire NO switch to PWR-DET (PC12+GND) or PS-ON (PC13+GND)</div>
+          </div>
+        </div>
+        <div class="lamp-box">
+          <div>
+            <div style="font-weight:700">PWR-DET (PC12 + GND)</div>
+            <div style="font-size:0.74rem;color:var(--muted)">Presses: <span id="cnt-pwr-det">0</span></div>
+          </div>
+          <span id="lamp-btn-pwr" class="lamp-big lamp-off">RELEASED</span>
+        </div>
+        <div class="lamp-box">
+          <div>
+            <div style="font-weight:700">PS-ON (PC13 + GND)</div>
+            <div style="font-size:0.74rem;color:var(--muted)">Presses: <span id="cnt-ps-on">0</span></div>
+          </div>
+          <span id="lamp-btn-ps" class="lamp-big lamp-off">RELEASED</span>
+        </div>
+      </div>
+
+      <!-- 12V Button LED (SKR FAN0 PC6) -->
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">12V Button Ring LED</div>
+            <div class="card-sub">SKR FAN0 (PC6) &middot; 12V PWM MOSFET Output</div>
+          </div>
+          <span id="led-pct-badge" class="pill">0%</span>
+        </div>
+        <div class="jog-row">
+          <button class="jog-btn btn-green" onclick="setLed(1.0)">LED ON (100%)</button>
+          <button class="jog-btn" onclick="setLed(0.0)">LED OFF (0%)</button>
+        </div>
+        <div class="field">
+          <label>PWM Brightness (<span id="led-slider-lbl">0</span>%)</label>
+          <input type="range" id="led-slider" min="0" max="100" step="5" value="0"
+                 oninput="document.getElementById('led-slider-lbl').textContent = this.value"
+                 onchange="setLed(this.value / 100.0)">
+        </div>
+        <div class="row-between">
+          <button class="btn-sm btn-primary" onclick="blinkLed()">Blink Test (3&times;)</button>
+          <span style="font-size:0.74rem;color:var(--muted)">Requires 12V on SKR POWER</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. DIAGNOSTICS -->
+  <section>
+    <div class="section-title">System &amp; Hardware Diagnostics</div>
+    <div class="grid-2">
+      <!-- Raspberry Pi Health -->
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">Raspberry Pi (<span id="pi-host">reloader</span>)</div>
+            <div class="card-sub" id="pi-net">IP: — &middot; Uptime: —</div>
+          </div>
+          <span id="pi-pwr-badge" class="pill">5V PWR: —</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv"><div class="kv-k">CPU Load / Freq</div><div class="kv-v" id="pi-cpu">—</div></div>
+          <div class="kv"><div class="kv-k">CPU Temp</div><div class="kv-v" id="pi-temp">—</div></div>
+          <div class="kv"><div class="kv-k">RAM Used</div><div class="kv-v" id="pi-ram">—</div></div>
+          <div class="kv"><div class="kv-k">Disk Used</div><div class="kv-v" id="pi-disk">—</div></div>
+          <div class="kv"><div class="kv-k">Load Avg (1/5/15m)</div><div class="kv-v" id="pi-load">—</div></div>
+          <div class="kv"><div class="kv-k">Wi-Fi Signal</div><div class="kv-v" id="pi-wifi">—</div></div>
+        </div>
+        <div class="core-bars" id="pi-cores"></div>
+        <div id="pi-throttle-warn" class="warn-banner" style="display:none"></div>
+      </div>
+
+      <!-- SKR Mini E3 V3.0 Health -->
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">BTT SKR Mini E3 V3.0 (Klipper MCU)</div>
+            <div class="card-sub" id="skr-ver">Version: —</div>
+          </div>
+          <span id="skr-state-badge" class="pill">—</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv"><div class="kv-k">STM32 Die Temp</div><div class="kv-v" id="skr-temp">—</div></div>
+          <div class="kv"><div class="kv-k">MCU Clock / Load</div><div class="kv-v" id="skr-clk">—</div></div>
+          <div class="kv"><div class="kv-k">USB RTT / Retrans</div><div class="kv-v" id="skr-usb">—</div></div>
+          <div class="kv"><div class="kv-k">USB Traffic (TX/RX)</div><div class="kv-v" id="skr-bytes">—</div></div>
+        </div>
+        <div style="font-size:0.76rem;color:var(--muted);background:#0d1117;border:1px solid #242a32;border-radius:7px;padding:8px 10px">
+          <strong>Power &amp; Current Note:</strong> The SKR Mini E3 V3.0 has no onboard 12V bus voltage/watt ADC.
+          Per-motor coil current (<code>run_current</code> / <code>cs_actual</code>) and motor-power health
+          (<code>pwm_ofs_auto</code> — rails to <code>255</code> if 12V is off or a coil is open) are read directly
+          via TMC2209 UART on each motor card above.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. G-CODE CONSOLE -->
+  <section>
+    <div class="section-title">Klipper G-Code Console &amp; Activity Log</div>
+    <div class="card">
+      <div class="row">
+        <input type="text" id="gcode-in" placeholder="Enter Klipper G-code (e.g. QUERY_ENDSTOPS, DUMP_TMC STEPPER=carousel, STATUS)"
+               onkeydown="if(event.key==='Enter') sendGcode()">
+        <button class="btn-primary" onclick="sendGcode()">Send</button>
+        <button class="btn-sm" onclick="quickGcode('QUERY_ENDSTOPS')">QUERY_ENDSTOPS</button>
+        <button class="btn-sm" onclick="quickGcode('DUMP_TMC STEPPER=carousel')">DUMP XM</button>
+        <button class="btn-sm" onclick="document.getElementById('console-log').textContent=''">Clear</button>
+      </div>
+      <div id="console-log">Ready. Polling telemetry...</div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const STEPPER_CFG = {{ steppers | tojson }};
+const SERVO_CFG = {{ servos | tojson }};
+let toastTimer = null;
+
+function logLine(msg) {
+  const el = document.getElementById('console-log');
+  const ts = new Date().toLocaleTimeString();
+  el.textContent += `\n[${ts}] ${msg}`;
+  el.scrollTop = el.scrollHeight;
+}
+
+function showToast(msg, isErr=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = 'toast', 3000);
+}
+
+async function api(url, body=null) {
+  const opts = body !== null
+    ? { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) }
+    : { method: 'GET' };
+  const r = await fetch(url, opts);
+  const data = await r.json();
+  if (!r.ok || data.ok === false) {
+    const err = typeof data.error === 'object' ? JSON.stringify(data.error) : (data.error || r.statusText);
+    throw new Error(err);
+  }
+  return data;
+}
+
+function renderStepperPresets(name) {
+  const cfg = STEPPER_CFG[name];
+  const unit = document.getElementById(`st-unit-${name}`).value;
+  const list = unit === 'steps' ? cfg.presets_steps : cfg.presets_native;
+  const suffix = unit === 'steps' ? ' stp' : (cfg.native_unit === 'deg' ? '°' : ' mm');
+  const box = document.getElementById(`st-presets-${name}`);
+  box.innerHTML = list.map(v =>
+    `<button class="btn-chip" onclick="document.getElementById('st-amt-${name}').value=${v}">${v}${suffix}</button>`
+  ).join('');
+}
+
+function renderServoPresets(ch) {
+  const unit = document.getElementById(`sv-unit-${ch}`).value;
+  const list = unit === 'us' ? [10, 25, 50, 100, 250] : [1, 5, 10, 15, 45];
+  const suffix = unit === 'us' ? ' µs' : '°';
+  const box = document.getElementById(`sv-presets-${ch}`);
+  box.innerHTML = list.map(v =>
+    `<button class="btn-chip" onclick="document.getElementById('sv-step-${ch}').value=${v}">${v}${suffix}</button>`
+  ).join('');
+  document.getElementById(`sv-step-${ch}`).value = unit === 'us' ? 50 : 10;
+}
+
+// Init preset buttons
+Object.keys(STEPPER_CFG).forEach(renderStepperPresets);
+Object.keys(SERVO_CFG).forEach(ch => renderServoPresets(Number(ch)));
+
+async function moveStepper(name, dir) {
+  const unit = document.getElementById(`st-unit-${name}`).value;
+  const amount = parseFloat(document.getElementById(`st-amt-${name}`).value);
+  const speed = parseFloat(document.getElementById(`st-spd-${name}`).value);
+  if (!(amount > 0)) return showToast('Enter a positive step amount', true);
+  try {
+    const res = await api(`/api/stepper/${name}/move`, { amount, direction: dir, unit, speed });
+    logLine(`MOVE ${name}: ${res.delta_native >= 0 ? '+' : ''}${res.delta_native} ${STEPPER_CFG[name].native_unit} (${res.delta_steps >= 0 ? '+' : ''}${res.delta_steps} steps)`);
+    showToast(`${name}: moved ${res.delta_native >= 0 ? '+' : ''}${res.delta_native} ${STEPPER_CFG[name].native_unit}`);
+    pollTelemetry();
+  } catch (e) {
+    logLine(`ERR move ${name}: ${e.message}`);
+    showToast(e.message, true);
+  }
+}
+
+async function enableStepper(name, en) {
+  try {
+    await api(`/api/stepper/${name}/enable`, { enable: en });
+    logLine(`${name}: ${en ? 'ENABLED' : 'DISABLED'}`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function homeStepper(name) {
+  const speed = parseFloat(document.getElementById(`st-spd-${name}`).value);
+  try {
+    showToast(`Homing ${name}...`);
+    await api(`/api/stepper/${name}/home`, { speed: Math.max(5, speed * 0.6) });
+    logLine(`HOME ${name}: completed & zeroed`);
+    showToast(`${name} homed`);
+    pollTelemetry();
+  } catch (e) {
+    logLine(`ERR home ${name}: ${e.message}`);
+    showToast(e.message, true);
+  }
+}
+
+async function zeroStepper(name) {
+  try {
+    await api(`/api/stepper/${name}/zero`, {});
+    logLine(`ZERO ${name}: position reset to 0`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function setCurrent(name) {
+  const run_current = parseFloat(document.getElementById(`st-cur-${name}`).value);
+  try {
+    await api(`/api/stepper/${name}/current`, { run_current });
+    logLine(`SET_TMC_CURRENT ${name}: ${run_current.toFixed(2)} A`);
+    showToast(`${name} current set to ${run_current.toFixed(2)} A`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function dumpTmc(name) {
+  try {
+    const res = await api(`/api/stepper/${name}/dump_tmc`, {});
+    const pre = document.getElementById(`st-dump-${name}`);
+    pre.textContent = res.raw;
+    pre.classList.add('open');
+    logLine(`DUMP_TMC ${name}: ifcnt=${res.fields.ifcnt || '?'} mscnt=${res.fields.mscnt || '?'} cs_actual=${res.fields.cs_actual || '?'} pwm_ofs_auto=${res.fields.pwm_ofs_auto || '?'}`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function stepServo(ch, dir) {
+  const unit = document.getElementById(`sv-unit-${ch}`).value;
+  const step = parseFloat(document.getElementById(`sv-step-${ch}`).value) || 10;
+  const payload = unit === 'us' ? { delta_us: dir * step } : { delta_deg: dir * step };
+  try {
+    const res = await api(`/api/servo/${ch}/move`, payload);
+    logLine(`SERVO CH${ch}: ${res.angle}° (${res.pulse_us} µs)`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function setServoAngle(ch, angle) {
+  try {
+    const res = await api(`/api/servo/${ch}/move`, { angle: parseFloat(angle) });
+    logLine(`SERVO CH${ch}: ${res.angle}° (${res.pulse_us} µs)`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function servoOff(ch) {
+  try {
+    await api(`/api/servo/${ch}/off`, {});
+    logLine(`SERVO CH${ch}: PWM OFF (released)`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function setLed(val) {
+  try {
+    await api('/api/led', { value: val });
+    logLine(`BUTTON LED (FAN0/PC6): ${Math.round(val * 100)}%`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function blinkLed() {
+  for (let i = 0; i < 3; i++) {
+    await setLed(1.0);
+    await new Promise(r => setTimeout(r, 260));
+    await setLed(0.0);
+    await new Promise(r => setTimeout(r, 220));
+  }
+}
+
+async function refreshEndstops() {
+  try {
+    const res = await api('/api/endstops/refresh', {});
+    logLine(`ENDSTOPS: ${JSON.stringify(res.endstops)}`);
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function toggleAutoPoll(enabled) {
+  try { await api('/api/endstops/autopoll', { enabled }); } catch (e) {}
+}
+
+async function emergencyStop() {
+  try {
+    await api('/api/emergency_stop', {});
+    logLine('DISABLE ALL: All steppers disabled, all servo PWMs off, LED off');
+    showToast('All motors, servos & LED disabled');
+    pollTelemetry();
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function klipperRestart(firmware=true) {
+  try {
+    await api('/api/klipper/restart', { firmware });
+    logLine(firmware ? 'Sent FIRMWARE_RESTART' : 'Sent RESTART');
+    showToast('Klipper restarting...');
+    setTimeout(pollTelemetry, 2000);
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function quickGcode(cmd) {
+  document.getElementById('gcode-in').value = cmd;
+  await sendGcode();
+}
+
+async function sendGcode() {
+  const inp = document.getElementById('gcode-in');
+  const script = inp.value.trim();
+  if (!script) return;
+  try {
+    const res = await api('/api/gcode', { script });
+    logLine(`> ${script}`);
+    if (res.output && res.output.length) {
+      res.output.forEach(l => logLine(`  ${l}`));
+    }
+    inp.value = '';
+    pollTelemetry();
+  } catch (e) {
+    logLine(`> ${script}\n  ERROR: ${e.message}`);
+    showToast(e.message, true);
+  }
+}
+
+function fmtUptime(s) {
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return (d ? `${d}d ` : '') + `${h}h ${m}m`;
+}
+
+function fmtBytes(b) {
+  if (b == null) return '—';
+  if (b > 1e6) return (b / 1e6).toFixed(2) + ' MB';
+  if (b > 1e3) return (b / 1e3).toFixed(1) + ' KB';
+  return b + ' B';
+}
+
+function setPill(id, cls, html) {
+  const el = document.getElementById(id);
+  el.className = 'pill ' + cls;
+  el.innerHTML = `<span class="dot"></span>${html}`;
+}
+
+async function pollTelemetry() {
+  try {
+    const data = await (await fetch('/api/telemetry')).json();
+    const kl = data.klipper || {};
+    const pi = data.pi || {};
+    const pca = data.pca9685 || {};
+
+    // Global error banner
+    const gErr = document.getElementById('global-err');
+    if (!kl.connected || (kl.state && kl.state !== 'ready')) {
+      gErr.style.display = 'block';
+      gErr.textContent = `Klipper state: ${kl.state || 'disconnected'} — ${kl.state_message || kl.error || 'Check USB cable or click Firmware Restart'}`;
+    } else {
+      gErr.style.display = 'none';
+    }
+
+    // Header pills
+    setPill('hdr-klipper', kl.state === 'ready' ? 'ok' : 'err', `Klipper: ${(kl.state || 'down').toUpperCase()}`);
+    setPill('hdr-pca', pca.available ? 'ok' : 'err', pca.available ? `PCA9685: ${pca.address}` : 'PCA9685: OFFLINE');
+
+    // Endstops / Hall
+    const ends = kl.endstops || {};
+    const hall = ends.carousel;
+    const hallTrig = hall === 'TRIGGERED';
+    setPill('hdr-hall', hall ? (hallTrig ? 'ok' : '') : 'warn', `Hall: ${hall ? (hallTrig ? 'MAGNET' : 'OPEN') : '—'}`);
+    const lampHall = document.getElementById('lamp-hall');
+    lampHall.className = 'lamp-big ' + (hallTrig ? 'lamp-on' : 'lamp-off');
+    lampHall.textContent = hall ? (hallTrig ? 'TRIGGERED (MAGNET)' : 'OPEN') : 'UNKNOWN';
+    document.getElementById('hall-age').textContent = kl.endstops_age_s != null ? `Updated ${kl.endstops_age_s}s ago` : 'Not polled yet';
+    document.getElementById('end-y').textContent = ends.y_reach || '—';
+    document.getElementById('end-z').textContent = ends.cover_lift || '—';
+    if (kl.auto_poll_endstops != null) {
+      document.getElementById('chk-autopoll').checked = kl.auto_poll_endstops;
+    }
+
+    // Push Buttons
+    const btns = kl.buttons || {};
+    const pwrSt = btns.pwr_det ? btns.pwr_det.state : 'UNKNOWN';
+    const psSt = btns.ps_on ? btns.ps_on.state : 'UNKNOWN';
+    const anyBtn = pwrSt === 'PRESSED' || psSt === 'PRESSED';
+    setPill('hdr-btn', anyBtn ? 'blue' : '', `Button: ${anyBtn ? 'PRESSED' : 'RELEASED'}`);
+    const lPwr = document.getElementById('lamp-btn-pwr');
+    lPwr.className = 'lamp-big ' + (pwrSt === 'PRESSED' ? 'lamp-blue' : 'lamp-off');
+    lPwr.textContent = pwrSt;
+    document.getElementById('cnt-pwr-det').textContent = btns.pwr_det ? btns.pwr_det.presses : 0;
+    const lPs = document.getElementById('lamp-btn-ps');
+    lPs.className = 'lamp-big ' + (psSt === 'PRESSED' ? 'lamp-blue' : 'lamp-off');
+    lPs.textContent = psSt;
+    document.getElementById('cnt-ps-on').textContent = btns.ps_on ? btns.ps_on.presses : 0;
+
+    // 12V LED
+    const ledPct = Math.round((kl.button_led || 0) * 100);
+    setPill('led-pct-badge', ledPct > 0 ? 'blue' : '', `${ledPct}%`);
+    const ledSl = document.getElementById('led-slider');
+    if (document.activeElement !== ledSl) {
+      ledSl.value = ledPct;
+      document.getElementById('led-slider-lbl').textContent = ledPct;
+    }
+
+    // Steppers
+    const stMap = kl.steppers || {};
+    for (const [name, s] of Object.entries(stMap)) {
+      setPill(`st-badge-${name}`, s.enabled ? 'ok' : '', s.enabled ? 'ENABLED' : 'IDLE');
+      document.getElementById(`st-pos-${name}`).textContent = `${s.pos_native} ${s.native_unit}`;
+      document.getElementById(`st-steps-${name}`).textContent = `${s.pos_steps} full steps`;
+      const curStr = `${s.run_current.toFixed(2)}A run` + (s.hold_current ? ` / ${s.hold_current.toFixed(2)}A hold` : '') +
+                     (s.est_coil_ma ? ` (~${s.est_coil_ma} mA RMS)` : '');
+      document.getElementById(`st-cur-live-${name}`).textContent = curStr;
+
+      const drvKeys = Object.entries(s.drv_status || {}).map(([k, v]) => `${k}=${v}`);
+      const dump = s.last_dump;
+      if (dump && dump.fields) {
+        if (dump.fields.pwm_ofs_auto) drvKeys.push(`pwm_ofs=${dump.fields.pwm_ofs_auto}`);
+        if (dump.fields.sg_result) drvKeys.push(`sg=${dump.fields.sg_result}`);
+      }
+      document.getElementById(`st-drv-live-${name}`).textContent = drvKeys.length ? drvKeys.join(' ') : 'Click Dump TMC for full regs';
+
+      const wEl = document.getElementById(`st-warn-${name}`);
+      const warns = (dump && dump.warnings) ? dump.warnings : [];
+      if (warns.length) {
+        wEl.style.display = 'block';
+        wEl.textContent = warns.join(' | ');
+      } else {
+        wEl.style.display = 'none';
+      }
+    }
+
+    // PCA9685 Servos
+    document.getElementById('pca-meta').textContent = pca.available
+      ? `Online at I2C bus ${pca.bus}, addr ${pca.address} (${pca.freq_hz} Hz)`
+      : `Offline: ${pca.error || 'not detected'}`;
+    for (const [ch, sv] of Object.entries(pca.channels || {})) {
+      setPill(`sv-badge-${ch}`, sv.active ? 'ok' : '', sv.active ? 'ACTIVE' : 'OFF');
+      document.getElementById(`sv-ang-${ch}`).textContent = `${sv.angle}°`;
+      document.getElementById(`sv-us-${ch}`).textContent = `${sv.pulse_us} µs`;
+      const sl = document.getElementById(`sv-slider-${ch}`);
+      if (document.activeElement !== sl) sl.value = Math.round(sv.angle);
+    }
+
+    // Raspberry Pi Diagnostics
+    document.getElementById('pi-host').textContent = pi.hostname || 'reloader';
+    document.getElementById('pi-net').textContent = `IP: ${pi.ip || '—'} · Uptime: ${fmtUptime(pi.uptime_s || 0)}`;
+    document.getElementById('pi-cpu').textContent = `${pi.cpu_percent}% @ ${pi.cpu_freq_mhz || '—'} MHz`;
+    document.getElementById('pi-temp').textContent = pi.cpu_temp_c != null ? `${pi.cpu_temp_c} °C` : '—';
+    document.getElementById('pi-ram').textContent = `${pi.mem_used_mb} / ${pi.mem_total_mb} MB (${pi.mem_percent}%)`;
+    document.getElementById('pi-disk').textContent = `${pi.disk_used_gb} / ${pi.disk_total_gb} GB (${pi.disk_percent}%)`;
+    document.getElementById('pi-load').textContent = (pi.load_avg || []).join(' / ');
+    document.getElementById('pi-wifi').textContent = pi.wifi && pi.wifi.signal_dbm != null
+      ? `${pi.wifi.signal_dbm} dBm (${pi.wifi.iface})`
+      : 'Wired / N/A';
+
+    const coresEl = document.getElementById('pi-cores');
+    coresEl.innerHTML = (pi.cpu_per_core || []).map((v, i) => `
+      <div class="bar-wrap">
+        <div class="row-between"><span>Core ${i}</span><span>${v}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, v)}%"></div></div>
+      </div>`).join('');
+
+    const th = pi.throttle || {};
+    const thWarns = [];
+    if (th.under_voltage_now) thWarns.push('5V UNDER-VOLTAGE NOW!');
+    else if (th.under_voltage_occurred) thWarns.push('5V under-voltage occurred since boot');
+    if (th.throttled_now) thWarns.push('CPU THROTTLED NOW');
+    if (th.soft_temp_limit_now) thWarns.push('Soft temp limit active');
+    setPill('pi-pwr-badge', thWarns.length ? 'warn' : 'ok', thWarns.length ? `5V PWR: WARN (${pi.throttle_raw})` : `5V PWR: OK (${pi.throttle_raw || '0x0'})`);
+    const thBox = document.getElementById('pi-throttle-warn');
+    if (thWarns.length) {
+      thBox.style.display = 'block';
+      thBox.textContent = thWarns.join(' · ');
+    } else {
+      thBox.style.display = 'none';
+    }
+
+    // SKR Mini E3 Diagnostics
+    document.getElementById('skr-ver').textContent = `${kl.mcu_chip || 'stm32g0b1xx'} · ${kl.mcu_version || '—'}`;
+    setPill('skr-state-badge', kl.state === 'ready' ? 'ok' : 'err', (kl.state || '—').toUpperCase());
+    document.getElementById('skr-temp').textContent = kl.mcu_temp_c != null
+      ? `${kl.mcu_temp_c.toFixed(1)} °C (max ${(kl.mcu_temp_max_c || 0).toFixed(1)})`
+      : '—';
+    const ms = kl.mcu_stats || {};
+    const clkMhz = ms.freq ? (ms.freq / 1e6).toFixed(3) : (kl.mcu_clock_hz ? (kl.mcu_clock_hz / 1e6).toFixed(1) : '—');
+    const awakePct = ms.mcu_awake != null ? (ms.mcu_awake * 100).toFixed(1) + '%' : '—';
+    document.getElementById('skr-clk').textContent = `${clkMhz} MHz / ${awakePct}`;
+    document.getElementById('skr-usb').textContent = `${ms.srtt != null ? (ms.srtt * 1000).toFixed(2) + ' ms' : '—'} / ${ms.bytes_retransmit ?? 0} retx`;
+    document.getElementById('skr-bytes').textContent = `${fmtBytes(ms.bytes_write)} / ${fmtBytes(ms.bytes_read)}`;
+  } catch (e) {
+    setPill('hdr-klipper', 'err', 'UI: OFFLINE');
+  }
+}
+
+pollTelemetry();
+setInterval(pollTelemetry, 750);
+</script>
+</body>
+</html>

@@ -185,12 +185,12 @@ def make_hiletgo_3144e_shape(mag_x, mag_y, pcb_z_top, m2_x_offset=9.5, m2_y_spac
     pins = [Part.makeBox(6.0, 0.65, 0.65, V(pcb_x0 + pcb_len + 2.5, mag_y - 2.54 + i * 2.54 - 0.325, pcb_z_top - 3.2))
             for i in range(3)]
 
-    # Black TO-92 A3144E Hall sensor IC bent gently UP into thin-ceiling pocket (Z = pcb_z_top+2.7 .. pcb_z_top+4.2)!
-    ic_head = Part.makeBox(4.1, 3.0, 1.5, V(mag_x - 2.05, mag_y - 1.5, pcb_z_top + 2.7))
+    # Black TO-92 A3144E Hall sensor IC gently angled (~20° upward, easy bend!) into open top deck window (Z = pcb_z_top+1.1 .. pcb_z_top+2.6)!
+    ic_head = Part.makeBox(4.1, 3.0, 1.5, V(mag_x - 2.05, mag_y - 1.5, pcb_z_top + 1.1))
     leads = []
     for dy_l in (-1.27, 0.0, +1.27):
-        leads.append(Part.makeBox(3.5, 0.5, 0.5, V(mag_x, mag_y + dy_l - 0.25, pcb_z_top - 1.0)))
-        leads.append(Part.makeBox(0.5, 0.5, 3.8, V(mag_x - 0.25, mag_y + dy_l - 0.25, pcb_z_top - 1.0)))
+        leads.append(Part.makeBox(3.5, 0.5, 0.5, V(mag_x, mag_y + dy_l - 0.25, pcb_z_top - 0.8)))
+        leads.append(Part.makeBox(0.5, 0.5, 2.2, V(mag_x - 0.25, mag_y + dy_l - 0.25, pcb_z_top - 0.8)))
     comp = Part.makeCompound([hdr_blk, ic_head] + pins + leads)
     return pcb, comp
 
@@ -1423,10 +1423,10 @@ def build_v6_assembly(save_path=None):
     #   directly 1.2 mm under the Deryun Ø4x2 mm neodymium magnet (Z=23.4..25.4 mm) in Carousel_Wheel!
     # - 2x discrete Ø5.0 mm standoff bosses w/ Ø1.80 mm M2 self-tapping pilot bores (11.1 mm center-to-center across Y,
     #   9.5 mm along +X from sensor tip; leaves unbroken 0.6 mm smooth top roof under Carousel_Wheel!)
-    MAG_X, MAG_Y = CAR_X - 16.0, CAR_Y - 37.0    # (47.5, -167.0) -> R = 40.31 mm (solid 4 mm wheel floor!)
+    MAG_X, MAG_Y = CAR_X - 16.0, CAR_Y - 37.0    # (47.5, -167.0) -> R = 40.31 mm (solid wheel spoke #0!)
     HALL_M2_X    = MAG_X + 9.5                   # 57.0 mm (9.5 mm from 3144E sensor tip!)
     HALL_M2_SP   = 11.1                          # 11.1 mm center-to-center across 15.11 mm PCB width (±5.55 mm in Y!)
-    HALL_PCB_Z_TOP = 18.0                        # PCB rests on Z=18.0 bosses (Z=16.4..18.0, +10+ mm clear above desk!)
+    HALL_PCB_Z_TOP = 20.2                        # Raised +2.2 mm closer to wheel (0.7 mm solder-joint clearance below Z=20.9 ceiling!)
     # Full-size MG995 lying flat on its side in open rear bay (Y=-55..-25.7, nose points -Y into Station 0!)
     # Ears press flat against rear bulkhead face Y = -55.0; 25T spline centered at (74.5, -68.6, 10.6)!
     MG995_X, MG995_Y_BASE, MG995_Z = 64.15, -25.7, 10.6
@@ -1435,9 +1435,9 @@ def build_v6_assembly(save_path=None):
     # 1. Outer cylindrical shell + symmetric rear MG995 bulkhead lobe (Z = 0..23.0 mm -> 100% flat top for upside-down print!)
     deck_outer = Part.makeCylinder(64.0, DECK_Z, V(CAR_X, CAR_Y, 0.0))
     elev_lobe  = Part.makeBox(64.5, 33.0, DECK_Z, V(32.0, -88.0, 0.0))  # X = 32.0..96.5, Y = -88.0..-55.0
-    # Open underside cavity (ceiling at Z = 20.9 mm -> 2.1 mm solid top roof, clears MG995 nose & cam!)
+    # Open underside cavity (ceiling at Z = 21.2 mm in elevator bay / Z = 20.9 mm in main deck -> clears 14 mm TDC yoke!)
     deck_cav   = Part.makeCylinder(56.0, 21.4, V(CAR_X, CAR_Y, -0.5))
-    elev_cav   = Part.makeBox(56.5, 28.0, 21.4, V(36.0, -88.0, -0.5))   # Leaves 5.0 mm rear bulkhead at Y = -60.0..-55.0!
+    elev_cav   = Part.makeBox(56.5, 28.0, 21.7, V(36.0, -88.0, -0.5))   # Z = -0.5..21.2 mm; leaves 5.0 mm rear bulkhead at Y=-60..-55!
     housing = deck_outer.fuse(elev_lobe).cut(deck_cav).cut(elev_cav)
 
     # 2. Solid 4.5 mm thick Center NEMA 14 Mounting Shelf (Z = 17.5..22.0 mm, recessed 1 mm below Z=23!)
@@ -1471,19 +1471,19 @@ def build_v6_assembly(save_path=None):
             housing = housing.cut(Part.makeCylinder(1.7, 10.0, V(hx, BULK_Y0 - 2.0, hz), V(0, 1, 0)))   # Ø3.4 mm M3 clear
             housing = housing.cut(make_hex_prism(5.8, 3.0, V(hx, BULK_Y0 - 0.4, hz), V(0, 1, 0)))       # M3 captive nut pocket!
 
-    # 4. Solid Plunger Guide Bushing around Station 0 (CX, DUMP_Y) -> 2.5 mm long Ø7.8 mm precision bore!
-    pl_boss = Part.makeCylinder(6.0, 2.5, V(CX, DUMP_Y, DECK_Z - 2.5))  # Z = 20.5..23.0 mm
+    # 4. Solid Plunger Guide Bushing around Station 0 (CX, DUMP_Y) -> 2.0 mm long Ø7.8 mm precision bore (clears 14 mm TDC yoke!)
+    pl_boss = Part.makeCylinder(6.0, 2.0, V(CX, DUMP_Y, DECK_Z - 2.0))  # Z = 21.0..23.0 mm
     housing = housing.fuse(pl_boss)
     housing = housing.cut(Part.makeCylinder(3.9, 10.0, V(CX, DUMP_Y, DECK_Z - 6.0)))  # Ø7.8 mm bore for Ø7.2 plunger
 
-    # 5. HiLetgo 3144E (B01NBE2XIR, 15.11 x 19.11 mm) Precision 2x M2 Front-Bay Mount:
-    #    - Thin-roof 8.0 x 6.5 mm ceiling sensor pocket at (MAG_X, MAG_Y) up to Z=22.4 (0.6 mm powder-proof roof -> 1.2 mm magnet gap!)
-    #    - 2x discrete Ø5.0 mm standoff bosses (Z=18.0..21.2) spaced 11.1 mm apart @ X = MAG_X + 9.5 mm w/ Ø1.80 x 4.4 mm M2 pilot bores!
-    #      Screws straight up from underneath w/ M2x5 or M2x6 screws (keeps top deck 100% smooth & powder-sealed under wheel!)
-    housing = housing.cut(Part.makeBox(8.0, 6.5, 2.0, V(MAG_X - 4.0, MAG_Y - 3.25, 20.4)))
+    # 5. HiLetgo 3144E (B01NBE2XIR, 15.11 x 19.11 mm) Precision 2x M2 Front-Bay Mount (Zero-90°-Bend Upgrade!):
+    #    - OPEN through-window (9.0 x 7.0 mm) all the way through Z=23.0 top deck at (MAG_X, MAG_Y) -> removes 0.6 mm PLA roof!
+    #      Works even at 0° flat (2.4 mm gap) or gentle ~20° upward bend (1.0 mm gap -> ~1,800 Gauss w/ 3x stacked magnets!)
+    #    - 2x discrete Ø5.0 mm standoff bosses (Z=20.2..21.2) spaced 11.1 mm apart @ X = MAG_X + 9.5 mm w/ Ø1.80 x 2.4 mm M2 pilot bores!
+    housing = housing.cut(Part.makeBox(9.0, 7.0, 4.0, V(MAG_X - 4.5, MAG_Y - 3.5, 20.0)))
     for dy_m2 in (-0.5 * HALL_M2_SP, +0.5 * HALL_M2_SP):
-        m2_boss = Part.makeCylinder(2.5, 3.2, V(HALL_M2_X, MAG_Y + dy_m2, HALL_PCB_Z_TOP))
-        m2_bore = Part.makeCylinder(0.90, 4.9, V(HALL_M2_X, MAG_Y + dy_m2, HALL_PCB_Z_TOP - 0.5))  # Ø1.80 mm PLA M2 self-tap (Z=18..22.4)
+        m2_boss = Part.makeCylinder(2.5, 1.2, V(HALL_M2_X, MAG_Y + dy_m2, HALL_PCB_Z_TOP))
+        m2_bore = Part.makeCylinder(0.90, 2.9, V(HALL_M2_X, MAG_Y + dy_m2, HALL_PCB_Z_TOP - 0.5))  # Ø1.80 mm PLA M2 self-tap (Z=20.2..22.6)
         housing = housing.fuse(m2_boss).cut(m2_bore)
 
     # 6. Wide open-bottom wire pass-through arches (Z = -0.5..18.0 mm -> 12.0 mm open height above 6 mm desk skeleton;
@@ -1567,8 +1567,10 @@ def build_v6_assembly(save_path=None):
             holes.append(Part.makeCylinder(pocket_r, w_h, V(px, py, w_z0 + floor_t)))
             holes.append(Part.makeCone(pocket_r, pocket_r + 1.1, 2.5, V(px, py, w_z0 + w_h - 2.3)))
             holes.append(Part.makeCylinder(floor_hole_r, floor_t + 3.0, V(px, py, w_z0 - 1.5)))
-        # Real Ø4.3 x 2.2 mm pocket for Deryun Ø4x2 mm (B081JVR49B) neodymium magnet directly over 3144E IC tip!
-        holes.append(Part.makeCylinder(2.15, 2.4, V(MAG_X, MAG_Y, w_z0 - 0.2)))
+        # Local Ø9.0 x 7.2 mm boss on spoke #0 so 3x stacked Ø4x2 mm magnets (6.0 mm stack!) sit flush w/ wheel bottom!
+        w = w.fuse(Part.makeCylinder(4.5, 7.2, V(MAG_X, MAG_Y, w_z0)))
+        # Real Ø4.3 x 6.2 mm deep pocket for 3x stacked Deryun Ø4x2 mm (B081JVR49B) neodymium magnets directly over 3144E!
+        holes.append(Part.makeCylinder(2.15, 6.4, V(MAG_X, MAG_Y, w_z0 - 0.2)))
         return w.cut(Part.makeCompound(holes)).removeSplitter()
 
     grp_wheel = doc.addObject("App::Part", "Carousel_Wheel_Group")
@@ -1576,9 +1578,9 @@ def build_v6_assembly(save_path=None):
     root.addObject(grp_wheel)
     add_part(grp_wheel, "Carousel_Wheel", "Carousel Wheel — 6.5mm Creedmoor (Direct-Drive D-Hub)",
              build_carousel_wheel_solid(6.3, 4.9), COL_CAROUSEL)
-    # Visible Deryun B081JVR49B Ø4.0 x 2.0 mm Neodymium Homing Magnet flush inside underside pocket!
-    add_part(grp_wheel, "Carousel_Home_Magnet", "Deryun Ø4x2 mm Neodymium Homing Magnet (B081JVR49B)",
-             Part.makeCylinder(2.0, 2.0, V(MAG_X, MAG_Y, DECK_Z + 0.45)), COL_ALU_SILVER)
+    # Visible 3x stacked Deryun B081JVR49B Ø4.0 x 2.0 mm (6.0 mm tall) Neodymium Homing Magnet Stack flush w/ wheel underside!
+    add_part(grp_wheel, "Carousel_Home_Magnet", "3x Stacked Deryun Ø4x2 mm Neodymium Homing Magnets (B081JVR49B)",
+             Part.makeCylinder(2.0, 6.0, V(MAG_X, MAG_Y, DECK_Z + 0.45)), COL_ALU_SILVER)
     for k in range(P["Carousel_Stations"]):
         ang = math.radians(k * 30.0)
         px = CAR_X + CAR_R * math.sin(ang)
@@ -1592,8 +1594,8 @@ def build_v6_assembly(save_path=None):
     root.addObject(grp_w223)
     add_part(grp_w223, "Carousel_Wheel_223Rem", "Carousel Wheel — .223 Remington (Direct-Drive D-Hub)",
              build_carousel_wheel_solid(5.1, 4.0), (0.14, 0.56, 0.42))
-    add_part(grp_w223, "Carousel_Home_Magnet_223", "Deryun Ø4x2 mm Neodymium Homing Magnet (.223 Wheel)",
-             Part.makeCylinder(2.0, 2.0, V(MAG_X, MAG_Y, DECK_Z + 0.45)), COL_ALU_SILVER)
+    add_part(grp_w223, "Carousel_Home_Magnet_223", "3x Stacked Deryun Ø4x2 mm Neodymium Magnets (.223 Wheel)",
+             Part.makeCylinder(2.0, 6.0, V(MAG_X, MAG_Y, DECK_Z + 0.45)), COL_ALU_SILVER)
     add_part(grp_w223, "Lyman_Insert_223", "Lyman .22 Orange Anodized Insert (Owned)",
              make_lyman_orange_insert(CX, DUMP_Y, FUN_BOT_Z, caliber="223"), COL_LYMAN_ORG)
     for k in range(P["Carousel_Stations"]):
@@ -1606,31 +1608,32 @@ def build_v6_assembly(save_path=None):
     if HAS_GUI and grp_w223.ViewObject:
         grp_w223.ViewObject.Visibility = False
 
-    # 06d. Universal Ø7.2 mm Slotted Scotch-Yoke Case Elevator Plunger + 6.5 mm MG995 25T Eccentric Cam!
-    #      Fits through BOTH Ø9.8 (6.5CM) & Ø8.0 (.223) wheel floor holes; cam pin centered at Z=4.1..17.1 mm!
+    # 06d. Universal Ø7.2 mm Slotted Scotch-Yoke Case Elevator Plunger + 7.0 mm MG995 25T Eccentric Cam (14.0 mm Stroke!)
+    #      Retracted top = Z = 22.6 mm (0.4 mm below deck, 0.8 mm CLEAR below rotating Z=23.4 mm Carousel_Wheel!)
+    #      Extended TDC (+14.0 mm) = Z = 36.6 mm (+8.0 mm lift for 6.5 CM; +11.6 mm lift for .223 Rem!)
     grp_elev = doc.addObject("App::Part", "Case_Elevator_Moving")
-    grp_elev.Label = "06d Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm, MG995)"
+    grp_elev.Label = "06d Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm, 14 mm Stroke, MG995)"
     root.addObject(grp_elev)
-    plunger_head = Part.makeCylinder(P["Plunger_OD"] / 2.0, BRASS_Z - 0.9, V(CX, DUMP_Y, 0.9))  # Z = 0.9..25.0
-    # Scotch-yoke crosshead centered right over DUMP_Y (Y = -75.7..-70.7, Z = 0.9..7.3 -> +13.0 = 20.3 < 20.5 pl_boss!)
-    yoke_blk = Part.makeBox(25.0, 5.0, 6.4, V(CX, DUMP_Y - 3.7, 0.9))                           # X = 63.5..88.5
-    # REAL 13.0 x 4.4 mm horizontal slot (X = 71.5..84.5, Z = 1.9..6.3 -> centered at Z = 4.1 mm!)
-    yoke_slot = Part.makeBox(13.0, 8.0, 4.4, V(CX + 8.0, DUMP_Y - 5.0, 1.9))                    # +0.2 mm clear on Ø4.0 pin!
+    plunger_head = Part.makeCylinder(P["Plunger_OD"] / 2.0, (DECK_Z - 0.4) - 0.5, V(CX, DUMP_Y, 0.5))  # Z = 0.5..22.6 mm!
+    # Scotch-yoke crosshead centered over DUMP_Y (Y = -75.7..-70.7, Z = 0.5..6.7 -> +14.0 = 20.7 < 21.0 pl_boss!)
+    yoke_blk = Part.makeBox(25.0, 5.0, 6.2, V(CX, DUMP_Y - 3.7, 0.5))                                   # X = 63.5..88.5
+    # REAL 15.0 x 4.2 mm horizontal slot (X = 70.5..85.5, Z = 1.5..5.7 -> centered at Z = 3.6 mm = 10.6 - 7.0!)
+    yoke_slot = Part.makeBox(15.0, 8.0, 4.2, V(CX + 7.0, DUMP_Y - 5.0, 1.5))                            # +0.2 mm clear on Ø3.8 pin!
     plunger = plunger_head.fuse(yoke_blk).cut(yoke_slot).removeSplitter()
-    add_part(grp_elev, "Elevator_Plunger", "Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm, MG995)",
+    add_part(grp_elev, "Elevator_Plunger", "Universal Slotted Scotch-Yoke Plunger (Ø7.2 mm, Z=22.6 Retracted)",
              plunger, COL_PRINT_ORG)
 
-    # Real 3D 6.5 mm Eccentric Scotch-Yoke Cam for MG995 25T Spline at (74.5, -66.0, 10.6), pointing -Y!
-    # Local frame: spline recess on +Y face (Y = 0..-2.6), solid cap (-2.6..-4.0), Ø4.0 pin (-4.0..-9.5)!
-    cam_r = 6.5
+    # Real 3D 7.0 mm Eccentric Scotch-Yoke Cam (14.0 mm stroke!) for MG995 25T Spline at (74.5, -66.0, 10.6), pointing -Y!
+    # Local frame: spline recess on +Y face (Y = 0..-2.6), solid cap (-2.6..-4.0), Ø3.8 pin (-4.0..-9.5)!
+    cam_r = 7.0
     cam_hub = Part.makeCylinder(5.5, 4.0, V(0, 0, 0), V(0, -1, 0))
-    cam_tip = Part.makeCylinder(3.2, 4.0, V(cam_r, 0, 0), V(0, -1, 0))
-    cam_web = Part.makeBox(cam_r, 4.0, 6.4, V(0, -4.0, -3.2))
-    cam_pin = Part.makeCylinder(2.0, 5.5, V(cam_r, -4.0, 0), V(0, -1, 0))                       # Beefy Ø4.0 x 5.5 mm drive pin!
+    cam_tip = Part.makeCylinder(3.1, 4.0, V(cam_r, 0, 0), V(0, -1, 0))
+    cam_web = Part.makeBox(cam_r, 4.0, 6.2, V(0, -4.0, -3.1))
+    cam_pin = Part.makeCylinder(1.9, 5.5, V(cam_r, -4.0, 0), V(0, -1, 0))                               # Beefy Ø3.8 x 5.5 mm drive pin!
     cam_shp = cam_hub.fuse(cam_tip).fuse(cam_web).fuse(cam_pin).removeSplitter()
-    cam_shp = cam_shp.cut(Part.makeCylinder(3.05, 2.75, V(0, 0.05, 0), V(0, -1, 0)))            # Ø6.1 mm 25T spline socket
-    cam_shp = cam_shp.cut(Part.makeCylinder(1.65, 6.0, V(0, 1.0, 0), V(0, -1, 0)))              # M3 center spline screw hole
-    add_part(grp_car_fix, "Elevator_Cam", "MG995 25T 6.5 mm Scotch-Yoke Elevator Cam (Ø4.0 Pin)", cam_shp, COL_PRINT_ORG)
+    cam_shp = cam_shp.cut(Part.makeCylinder(3.05, 2.75, V(0, 0.05, 0), V(0, -1, 0)))                    # Ø6.1 mm 25T spline socket
+    cam_shp = cam_shp.cut(Part.makeCylinder(1.65, 6.0, V(0, 1.0, 0), V(0, -1, 0)))                      # M3 center spline screw hole
+    add_part(grp_car_fix, "Elevator_Cam", "MG995 25T 7.0 mm Scotch-Yoke Elevator Cam (14 mm Stroke, Ø3.8 Pin)", cam_shp, COL_PRINT_ORG)
 
     # -------------------------------------------------------------------------
     # 07. SNAP-TOGETHER SINGLE-SWITCH ENABLE/DISABLE POD — STARELO B09BKW2QDR (12 mm BLUE-LED)
@@ -1892,18 +1895,20 @@ def apply_v6_state(doc, cov_z=0.0, y_off=-187.0, z_lift=0.0, dump_deg=0.0,
     car_c = V(P["Carousel_Center_X"], P["Carousel_Center_Y"], 0.0)
     R_car = App.Rotation(V(0, 0, 1), car_deg)
     wheel_grp.Placement = App.Placement(car_c - R_car.multVec(car_c), R_car)
-    elev_grp.Placement = App.Placement(V(0, 0, case_lift), App.Rotation())
+    # Retracted plunger top sits at Z=22.6 (2.4 mm below BRASS_Z=25.0, 0.8 mm clear below rotating Z=23.4 wheel!)
+    plunger_stroke = min(14.0, case_lift + 2.4) if case_lift > 0.0 else 0.0
+    elev_grp.Placement = App.Placement(V(0, 0, plunger_stroke), App.Rotation())
     elev_cam = doc.getObject("Elevator_Cam")
     if elev_cam:
-        cam_c = V(74.5, -66.0, 10.6)  # MG995 25T spline base (Y=-66.0..-70.0 arm, -70.0..-75.5 Ø4.0 pin!)
-        s_val = max(-1.0, min(1.0, (case_lift - 6.5) / 6.5))
+        cam_c = V(74.5, -66.0, 10.6)  # MG995 25T spline base (Y=-66.0..-70.0 arm, -70.0..-75.5 Ø3.8 pin!)
+        s_val = max(-1.0, min(1.0, (plunger_stroke - 7.0) / 7.0))
         phi_deg = math.degrees(math.asin(s_val))
         elev_cam.Placement = App.Placement(cam_c, App.Rotation(V(0, 1, 0), -phi_deg))
 
     for k in range(P["Carousel_Stations"]):
         c_obj = doc.getObject(f"Brass_Case_{k:02d}")
         if c_obj:
-            dz = case_lift if (k == active_case_idx) else 0.0
+            dz = max(0.0, plunger_stroke - 2.4) if (k == active_case_idx) else 0.0
             c_obj.Placement = App.Placement(V(0, 0, dz), App.Rotation())
 
     if start_btn:

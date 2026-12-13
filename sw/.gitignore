@@ -1,0 +1,6 @@
+# Downloaded toolchains and upstream source repos
+toolchain/
+klipper/
+
+# Compiled firmware binaries (reproducible via sw/build_klipper.sh)
+firmware.bin
